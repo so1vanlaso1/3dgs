@@ -158,7 +158,7 @@ def sample_gpu(root, device_uuid):
             process.wait()
 
 
-def prepare_inputs(source, proto, root, settings):
+def prepare_inputs(source, proto, root, settings, *, audit_exposure=True):
     if not (source / "dataset_manifest.json").is_file():
         raise FileNotFoundError(f"Expected a prepared Bonsai dataset at {source}")
     description = json.loads((source / "dataset_manifest.json").read_text(encoding="utf-8"))
@@ -210,7 +210,9 @@ def prepare_inputs(source, proto, root, settings):
     split = {index: "official_test_sealed" for index in sealed}
     split.update(dict.fromkeys(optimization, "optimization"))
     split.update(dict.fromkeys(validation, "structural_validation"))
-    exposures = exposure_audit(source, names, decoded, split, fetch_remote=not proto.smoke)
+    if audit_exposure:
+        exposures = exposure_audit(source, names, decoded, split, fetch_remote=not proto.smoke)
+        write_json(root / "exposure_audit.json", exposures)
     rows, views = [], {}
     for index, name in enumerate(names):
         camera = parser.camera_ids[index]
@@ -235,7 +237,6 @@ def prepare_inputs(source, proto, root, settings):
             )
         rows.append(row)
     write_json(root / "cameras.json", rows)
-    write_json(root / "exposure_audit.json", exposures)
     write_json(root / "splits.json", {
         "protocol": "Filename-sorted registered cameras; every eighth from index 0 is sealed. "
                     "Reserve every eighth from index 4 of the remaining training cameras.",
@@ -250,7 +251,7 @@ def prepare_inputs(source, proto, root, settings):
             for view in views.values() for t in view if t is not None),
         "files_sha256": {str(path.relative_to(source)): sha(path) for path in sorted(manifest_files) if path.is_file()},
         "cameras_sha256": sha(root / "cameras.json"), "split_sha256": sha(root / "splits.json"),
-        "exposure_audit_sha256": sha(root / "exposure_audit.json"),
+        "exposure_audit_sha256": sha(root / "exposure_audit.json") if audit_exposure else None,
     }
     return parser, views, original, optimization, validation
 
@@ -780,20 +781,24 @@ def run_training(run, validation, pilot_snapshots):
         if run.fork is not None:
             horizon = run.step - run.fork["step"]
             if horizon in run.proto.horizons:
-                metrics, renders = evaluate(run, validation, capture=True)
-                golden[horizon] = {
-                    "renders": renders, "distortion": metrics,
-                    "state": {key: value.detach().cpu() for key, value in run.compare_tensors().items()},
-                    "history": [dict(row) for row in run.state["growth_history"]],
-                    "scheduler": run.scheduler.state_dict(),
-                    "next_id": run.lineage.next_id,
-                }
+                golden[horizon] = capture_reference(run, validation)
         if pilot_snapshots and (run.step + 1) in (500, 1000, 2000, 3000, 5000):
             run.save(run.path / f"post_{run.step + 1:04}.pt", "after_update")
         if run.step == 0 or (run.step + 1) % 500 == 0:
             print(f"{run.path.name}: {run.step + 1}/{run.proto.updates}, {len(run.lineage.ids):,} splats, "
                   f"loss={loss.item():.6f}", flush=True)
     return training_summary(run, run.path, validation, started, losses, rows), golden
+
+
+def capture_reference(run, validation):
+    metrics, renders = evaluate(run, validation, capture=True)
+    return {
+        "renders": renders, "distortion": metrics,
+        "state": {key: value.detach().to("cpu", copy=True) for key, value in run.compare_tensors().items()},
+        "history": [dict(row) for row in run.state["growth_history"]],
+        "scheduler": run.scheduler.state_dict(),
+        "next_id": run.lineage.next_id,
+    }
 
 
 def compare_renders(reference, replay):
@@ -831,7 +836,7 @@ def compare_state(run, golden):
     return {"checks": checks, "tensors": results}
 
 
-def run_branch(run, fork_path, validation, regions, native, golden=None):
+def run_branch(run, fork_path, validation, regions, native, golden=None, *, horizons=None):
     phase = run.restore(fork_path)
     if phase != "before_refinement":
         raise ValueError(f"Expected before_refinement, found {phase}")
@@ -842,12 +847,13 @@ def run_branch(run, fork_path, validation, regions, native, golden=None):
     started = time.perf_counter()
     if native:
         run.replay_fork()
+    horizons = run.proto.horizons if horizons is None else horizons
     rows, samples, metric_rows, losses, fixed_ids = [], [], [], [], []
-    for horizon in range(max(run.proto.horizons) + 1):
+    for horizon in range(max(horizons) + 1):
         if horizon:
             losses.append(run.update(frozen=not native))
         rows.append(run.telemetry())
-        if horizon not in run.proto.horizons:
+        if horizon not in horizons:
             continue
         metrics, renders = evaluate(run, validation, regions, capture=native)
         metric_rows.extend({"horizon": horizon, **row} for row in metrics)
@@ -1003,9 +1009,7 @@ def report(root, proto, arms, fork, native, keep, region_report):
     return summary
 
 
-def study(args, root, proto):
-    import importlib.util
-
+def configure_runtime(*, pilot):
     # Force the checkout's code to be imported even if another gsplat is installed.
     global Parser, Dataset, create_splats_with_optimizers, BudgetStrategy
     global DefaultStrategy, rasterization, ssim_loss, l1_loss, cv2, np, requests
@@ -1023,13 +1027,13 @@ def study(args, root, proto):
     torch.backends.cudnn.allow_tf32 = False
     torch.backends.cudnn.benchmark = False
     torch.set_num_threads(min(8, os.cpu_count() or 1))
-    ensure_dependencies(pilot=not proto.smoke and not args.audit_only)
+    ensure_dependencies(pilot=pilot)
     import cv2
     import numpy as np
     import requests
 
     cv2.setNumThreads(1)
-    hardware = environment(require_a6000=not proto.smoke and not args.audit_only)
+    hardware = environment(require_a6000=pilot)
     print(f"Stage 2 using {hardware['device']} with {hardware['free_bytes_at_start']/1024**3:.1f} GiB free", flush=True)
     if not (REPO / "gsplat/cuda/csrc/third_party/glm/glm/glm.hpp").is_file():
         subprocess.run(["git", "submodule", "update", "--init", "--",
@@ -1039,6 +1043,13 @@ def study(args, root, proto):
     from gsplat.rendering import rasterization
     from gsplat.strategy import BudgetStrategy, DefaultStrategy
     from splat_initialization import create_splats_with_optimizers
+    return hardware
+
+
+def study(args, root, proto):
+    import importlib.util
+
+    hardware = configure_runtime(pilot=not proto.smoke and not args.audit_only)
 
     revision = command("git", "rev-parse", "HEAD")
     source_paths = [Path(name) for name in command("git", "ls-files", "gsplat", "examples").splitlines()]
