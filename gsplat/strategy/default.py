@@ -184,7 +184,10 @@ class DefaultStrategy(Strategy):
             return
 
         self._update_state(params, state, info, packed=packed)
+        self._apply_refinement(params, optimizers, state, step, scene=scene)
 
+    def _apply_refinement(self, params, optimizers, state, step, scene=None):
+        """Apply the scheduled edits after the current render statistics are accumulated."""
         if (
             step > self.refine_start_iter
             and step % self.refine_every == 0

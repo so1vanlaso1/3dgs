@@ -248,6 +248,7 @@ class BudgetStrategy(DefaultStrategy):
         else:
             additions = min(max(0, target - n), candidates.numel())
             chosen = torch.zeros_like(eligible)
+        growth_score = None
         if target is not None and additions:
             score = self.gradient_weight * self._normalize(grads, eligible)
             observations = state["score_count"]
@@ -270,6 +271,7 @@ class BudgetStrategy(DefaultStrategy):
                 score[candidates].topk(additions, sorted=False).indices
             ]
             chosen[selected] = True
+            growth_score = score
         fallback_stats = {}
         if self.fallback_rank != "off" and step >= self.fallback_start_iter:
             fallback, residual = self._fallback_candidates(state, grads, eligible, opaque)
@@ -292,6 +294,9 @@ class BudgetStrategy(DefaultStrategy):
         if step < self.refine_scale2d_stop_iter:
             is_split |= chosen & (state["radii"] > self.grow_scale2d)
             is_dupli &= ~is_split
+        observer = getattr(scene, "on_growth_selection", None)
+        if observer is not None:
+            observer(step, target, candidates, growth_score, is_dupli, is_split)
         n_dupli, n_split = int(is_dupli.sum()), int(is_split.sum())
         if n_dupli:
             duplicate(params, optimizers, state, is_dupli, scene=scene)
