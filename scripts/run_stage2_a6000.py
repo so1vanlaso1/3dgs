@@ -112,7 +112,8 @@ def environment(require_a6000):
         "torch_config": torch.__config__.show(), "cudnn": torch.backends.cudnn.version(),
         "environment": {key: os.environ.get(key) for key in (
             "CUDA_VISIBLE_DEVICES", "CUDA_HOME", "TORCH_CUDA_ARCH_LIST", "TORCH_EXTENSIONS_DIR",
-            "MAX_JOBS", "NUM_CHANNELS", "CUBLAS_WORKSPACE_CONFIG")},
+            "MAX_JOBS", "NUM_CHANNELS", "CUBLAS_WORKSPACE_CONFIG", "GSPLAT_ORDERED_RASTER_BACKWARD")},
+        "torch_deterministic_algorithms": torch.are_deterministic_algorithms_enabled(),
         "packages": {package: versions.version(package) for package in (
             "numpy", "pycolmap", "Pillow", "imageio", "scikit-learn", "scipy", "piexif")},
     }
@@ -1014,6 +1015,9 @@ def configure_runtime(*, pilot):
     global Parser, Dataset, create_splats_with_optimizers, BudgetStrategy
     global DefaultStrategy, rasterization, ssim_loss, l1_loss, cv2, np, requests
     sys.path[:0] = [str(REPO), str(REPO / "examples")]
+    if os.environ.get("GSPLAT_ORDERED_RASTER_BACKWARD") == "1":
+        os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
+        torch.use_deterministic_algorithms(True)
     if not torch.cuda.is_available():
         raise RuntimeError("A CUDA-enabled PyTorch environment and a visible NVIDIA GPU are required")
     capability = torch.cuda.get_device_capability()
@@ -1049,7 +1053,7 @@ def configure_runtime(*, pilot):
 def study(args, root, proto):
     import importlib.util
 
-    hardware = configure_runtime(pilot=not proto.smoke and not args.audit_only)
+    hardware = configure_runtime(pilot=not proto.smoke and not args.audit_only and not args.local)
 
     revision = command("git", "rev-parse", "HEAD")
     source_paths = [Path(name) for name in command("git", "ls-files", "gsplat", "examples").splitlines()]
@@ -1090,7 +1094,23 @@ def study(args, root, proto):
         subprocess.run([sys.executable, "-u", str(REPO / "scripts/download-room-small.py"),
                         "--scene", "bonsai", "--image-factor", "4", "--output-dir", str(source)],
                        cwd=REPO, check=True)
-    parser, views, original, optimization, validation = prepare_inputs(source.resolve(), proto, root, settings)
+    parser, views, original, optimization, validation = prepare_inputs(
+        source.resolve(), proto, root, settings, audit_exposure=args.reuse_audit is None
+    )
+    if args.reuse_audit is not None:
+        audit_dir = args.reuse_audit.resolve()
+        previous = json.loads((audit_dir / "baseline_manifest.json").read_text(encoding="utf-8"))["inputs"]
+        audit = (audit_dir / "exposure_audit.json").read_bytes()
+        if (any(previous[key] != settings["inputs"][key]
+                for key in ("cameras_sha256", "split_sha256", "files_sha256")) or
+                hashlib.sha256(audit).hexdigest() != previous["exposure_audit_sha256"]):
+            raise ValueError("The prior exposure audit does not match the frozen inputs")
+        if json.loads(audit)["original_archive_lookup"]["jpeg_headers_read"] != len(parser.image_names):
+            raise ValueError("The prior exposure audit is missing original JPEG headers")
+        (root / "exposure_audit.json").write_bytes(audit)
+        settings["inputs"]["exposure_audit_sha256"] = previous["exposure_audit_sha256"]
+        settings["inputs"]["exposure_audit_source"] = str(audit_dir)
+        print(f"Reused the verified exposure audit from {audit_dir}", flush=True)
     if proto.smoke:
         subset = np.random.default_rng(SEED).choice(len(parser.points), 12_000, replace=False)
         parser.points, parser.points_rgb = parser.points[subset], parser.points_rgb[subset]
@@ -1191,7 +1211,12 @@ def main():
     cli.add_argument("--gpu", help="CUDA device index or NVIDIA GPU UUID to expose to this job")
     cli.add_argument("--smoke", action="store_true", help="Short CUDA wiring test, never Stage 2 evidence")
     cli.add_argument("--audit-only", action="store_true", help="Export inputs and initializer without training")
+    cli.add_argument("--local", action="store_true", help="Allow the full pilot on a local CUDA GPU")
+    cli.add_argument("--ordered-backward", action="store_true", help="Use fixed-order raster gradient accumulation")
+    cli.add_argument("--reuse-audit", type=Path, help="Reuse a complete exposure audit with matching input hashes")
     args = cli.parse_args()
+    if args.ordered_backward:
+        os.environ["GSPLAT_ORDERED_RASTER_BACKWARD"] = "1"
     if args.gpu:
         os.environ["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"
         os.environ["CUDA_VISIBLE_DEVICES"] = args.gpu
