@@ -374,7 +374,7 @@ def evaluate_room(room, ordinary, plane_control, two_scale, choices, width_secon
     full_oracle = family_oracle(full_results, full_availability)
 
     # --- Matched single-scale vs two-scale validation across every seed. ---
-    matched_problems, matched_fields = [], None
+    matched_problems, matched_fields, matched_pairs_compared = [], None, 0
     matched_controls = matched_controls or {residual_case: plane_control}
     for case in DIRECTIONS:
         control_rows = matched_controls.get(case, {})
@@ -391,6 +391,7 @@ def evaluate_room(room, ordinary, plane_control, two_scale, choices, width_secon
                 receipts[keys[0]], receipts[keys[1]],
                 installation_sha[keys[0]], installation_sha[keys[1]],
                 schedule_sha[keys[0]], schedule_sha[keys[1]], case)
+            matched_pairs_compared += 1
             matched_problems.extend(f'{case}/{seed}:{problem}' for problem in check['problems'])
             matched_fields = check['compared_fields']
 
@@ -448,7 +449,8 @@ def evaluate_room(room, ordinary, plane_control, two_scale, choices, width_secon
             'oracles': {'ordinary': ordinary_oracle, 'two_scale': two_scale_oracle,
                         'full': full_oracle},
             'matched_validation': {'all_matched': not matched_problems,
-                                   'problems': matched_problems, 'compared_fields': matched_fields},
+                                   'problems': matched_problems, 'compared_fields': matched_fields,
+                                   'pairs_compared': matched_pairs_compared},
             'lead_package': lead_package,
             'lead_selection_value': lead_selection,
             'lead_vs_matched_control': vs_control,

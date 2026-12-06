@@ -47,6 +47,7 @@ AMEND = runner.AMENDMENT
 CORRECTION = Path('results/split_or_rescan/stage5_development_first_correction_20261206')
 CORRECTION_DOCUMENT = Path('docs/STAGE5_PROTOCOL_CORRECTION_20261206.md')
 EXECUTION_PLAN = CORRECTION / 'GPU_EXECUTION_COMMANDS_20261206.md'
+RELEASE_AUDIT_SCRIPT = Path('scripts/audit_split_or_rescan_stage5_correction_released_rank30.py')
 SCORE_ARTIFACTS = {'model.pt', 'text.csv', 'context.csv', 'per_seed.csv', 'updates.csv',
                    'score_release.json', 'decision.json', 'paired_reads.csv', 'training_reads.csv',
                    'receipt.json', 'installation.json', 'warm.pt', 'schedule.json', 'allocation.json',
@@ -599,6 +600,7 @@ def main():
             'preflight_script_sha256': sha(Path(__file__)),
             'evaluator_sha256': sha(Path('scripts/evaluate_split_or_rescan_stage5_endpoint_matrix.py')),
             'batch_script_sha256': sha(Path('scripts/run_split_or_rescan_stage5_development_batch.py')),
+            'released_score_audit_sha256': sha(RELEASE_AUDIT_SCRIPT),
             'correction_document_sha256': sha(CORRECTION_DOCUMENT),
             'execution_plan_sha256': sha(EXECUTION_PLAN),
             'verified_utc': registered_utc(out_dir / 'amendment_runner_lock.json'),

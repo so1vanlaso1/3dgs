@@ -45,6 +45,7 @@ ROOMS = AMEND / 'rooms'
 ROOM_ORDER = ('rank04_play_running', 'rank06_seek_undefeated')
 REGISTRATION_SCRIPT = Path('scripts/register_split_or_rescan_stage5_development_amendment_20261205.py')
 PREFLIGHT_SCRIPT = Path('scripts/preflight_split_or_rescan_stage5_development_rooms.py')
+RELEASE_AUDIT_SCRIPT = Path('scripts/audit_split_or_rescan_stage5_correction_released_rank30.py')
 CORRECTION = Path('results/split_or_rescan/stage5_development_first_correction_20261206')
 PREFLIGHT_OUTPUT = CORRECTION / 'cpu_preflight'
 CORRECTION_DOCUMENT = Path('docs/STAGE5_PROTOCOL_CORRECTION_20261206.md')
@@ -128,6 +129,7 @@ def phase_verify(args):
          and lock['preflight_script_sha256'] == sha(PREFLIGHT_SCRIPT)
          and lock['evaluator_sha256'] == sha(Path(evaluator.__file__))
          and lock['batch_script_sha256'] == sha(Path(__file__))
+         and lock['released_score_audit_sha256'] == sha(RELEASE_AUDIT_SCRIPT)
          and lock['correction_document_sha256'] == sha(CORRECTION_DOCUMENT)
          and lock['execution_plan_sha256'] == sha(EXECUTION_PLAN))
     two_scale_runner.verify_math_unchanged()
@@ -154,7 +156,7 @@ def phase_verify(args):
 def phase_verify_choices(args):
     manifest = read(two_scale_runner.MANIFEST)
     verified = two_scale_runner.verify_choice_seals(manifest)
-    checks = []
+    checks, dose_failures = [], []
     for entry in manifest['rooms']:
         room = entry['room']
         directory = ROOMS / room / 'matrix'
@@ -176,20 +178,25 @@ def phase_verify_choices(args):
                 realized = int(row.get('realized_splits', min(len(parents), len(donors))))
                 check['words'][word] = {'realized_splits': realized,
                                         'parents': len(parents), 'donors': len(donors)}
-                require(realized == evaluator.SPLIT_DOSE
+                if not (realized == evaluator.SPLIT_DOSE
                         and len(parents) == evaluator.SPLIT_DOSE
-                        and len(donors) == evaluator.SPLIT_DOSE,
-                        f'{room}/seed{seed}/{word}: dose infeasible ({realized}/16); no replay started')
+                        and len(donors) == evaluator.SPLIT_DOSE):
+                    dose_failures.append({'room': room, 'seed': seed, 'word': word,
+                                          'realized_splits': realized,
+                                          'parents': len(parents), 'donors': len(donors)})
             checks.append(check)
         require(packet['cases'].get('candidate') in expected_cases
                 and packet['cases'].get('fixed_plane_combined') in expected_cases,
                 f'{room}: sealed plane choices do not identify registered fixture directions')
-    freeze(CORRECTION / 'choice_and_dose_preflight.json',
-           {'amendment': registration()['amendment'], 'verified_choice_seals': verified,
-            'checks': checks,
-            'allocation_sha256': {f"{row['room']}|{row['seed']}": row['allocation_sha256']
-                                 for row in checks},
-            'all_allocations_realize_16': True})
+    report = {'amendment': registration()['amendment'], 'verified_choice_seals': verified,
+              'checks': checks,
+              'allocation_sha256': {f"{row['room']}|{row['seed']}": row['allocation_sha256']
+                                   for row in checks},
+              'all_allocations_realize_16': not dose_failures,
+              'dose_failures': dose_failures}
+    freeze(CORRECTION / 'choice_and_dose_preflight.json', report)
+    require(not dose_failures,
+            f'Allocation dose is infeasible; outcome recorded and no replay started: {dose_failures}')
     print(json.dumps({'verified_rooms': sorted(verified), 'seed_allocations': len(checks),
                       'directions_per_room': sorted(evaluator.DIRECTIONS),
                       'all_allocations_realize_16': True}, indent=1))
@@ -373,12 +380,17 @@ def verify_branch_artifacts(room_id, family, case, seed, branch, expected_photo_
             f'{room_id}/{family}/{case}/seed{seed}: synchronized timing receipt mismatch')
 
     files = list(required)
-    files.append(score_release_path)
-    release = read(score_release_path)
+    release_exists = score_release_path.is_file()
+    require(release_exists or (family == 'ordinary' and not require_scores),
+            f'{room_id}/{family}/{case}/seed{seed}: score release is missing')
+    release = read(score_release_path) if release_exists else {}
+    if release_exists:
+        files.append(score_release_path)
     if family == 'ordinary':
-        model_digest = release.get('model_sha256', {}).get(f'{seed}/{case}')
-        require(model_digest == sha(branch / 'model.pt'),
-                f'{room_id}/{case}/seed{seed}: ordinary score release does not bind model')
+        if release_exists:
+            model_digest = release.get('model_sha256', {}).get(f'{seed}/{case}')
+            require(model_digest == sha(branch / 'model.pt'),
+                    f'{room_id}/{case}/seed{seed}: ordinary score release does not bind model')
     elif family == 'plane_control':
         release_row = release.get(str(seed), {})
         require(release_row, f'{room_id}/{case}/seed{seed}: matched-control release is missing')

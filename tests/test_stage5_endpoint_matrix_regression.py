@@ -14,6 +14,7 @@ import json
 from math import isfinite
 from pathlib import Path
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -77,35 +78,42 @@ def room_entry(room='synthetic_room'):
     return {'room': room, 'words_sealed_order': list(WORDS)}
 
 
-def receipts_fixture(case='DA'):
+def receipts_fixture():
     receipts, installation, schedule = {}, {}, {}
     for family in ('plane_control', 'two_scale'):
-        for seed in SEEDS:
-            receipts[(family, case, seed)] = {
-                'case': case, 'target': WORDS[0], 'action': 'D', 'seed': seed,
-                'start_sha256': f'warm{seed}', 'schedule_sha256': f'sched{seed}',
-                'photo_frames': [11, 12],
-                'split': {'parents': [1], 'donors': [2], 'failed': False, 'realized_splits': 16},
-                'gaussians': ev.GAUSSIAN_CAP, 'optimizer_steps': 1100, 'forward_renders': 1200,
-                'backward_passes': 1200, 'supplemental_unique_images': 2}
-            installation[(family, case, seed)] = f'install_{seed}'
-            schedule[(family, case, seed)] = f'sched{seed}'
+        for case in ev.DIRECTIONS:
+            for seed in SEEDS:
+                word = WORDS[0 if case == 'DA' else 1]
+                receipts[(family, case, seed)] = {
+                    'case': case, 'target': word, 'action': 'D', 'seed': seed,
+                    'start_sha256': f'warm{seed}', 'schedule_sha256': f'sched{seed}',
+                    'photo_frames': [11, 12],
+                    'split': {'parents': [1], 'donors': [2], 'failed': False, 'realized_splits': 16},
+                    'gaussians': ev.GAUSSIAN_CAP, 'optimizer_steps': 1100, 'forward_renders': 1200,
+                    'backward_passes': 1200, 'supplemental_unique_images': 2}
+                installation[(family, case, seed)] = f'install_{seed}_{case}'
+                schedule[(family, case, seed)] = f'sched{seed}'
     return receipts, installation, schedule
 
 
 def evaluate(room=None, ordinary=None, plane=None, two_scale=None, choices=None,
-             width_seconds=None, receipts=None, installation=None, schedule=None):
+             width_seconds=None, receipts=None, installation=None, schedule=None,
+             matched_controls=None):
     default_receipts, default_installation, default_schedule = receipts_fixture()
+    plane_rows = plane if plane is not None else plane_fixture()
+    matched_controls = (matched_controls if matched_controls is not None
+                        else {'DA': plane_rows, 'AD': plane_fixture()})
     return ev.evaluate_room(
         room or room_entry(),
         ordinary if ordinary is not None else ordinary_fixture(),
-        plane if plane is not None else plane_fixture(),
+        plane_rows,
         two_scale if two_scale is not None else two_scale_fixture(),
         choices or choices_fixture(),
         width_seconds if width_seconds is not None else {'DA': 0.4, 'AD': 0.35},
         receipts if receipts is not None else default_receipts,
         installation if installation is not None else default_installation,
-        schedule if schedule is not None else default_schedule)
+        schedule if schedule is not None else default_schedule,
+        matched_controls=matched_controls)
 
 
 def total(case_rows):
@@ -285,9 +293,9 @@ def test_fixed_two_scale_comparator_follows_the_combined_rule_fixture():
     assert policy['raw_exact'] == total(two_scale_fixture()['AD'])
     work = choices_fixture()['per_seed_feature_work']['43']
     assert policy['seeds'][0]['online_feature_seconds'] == pytest.approx(
-        work['allocation_seconds'] + 0.35)
+        work['allocation_seconds'] + work['width_seconds'] + 0.35 / 3)
     assert policy['seeds'][0]['compute_seconds'] == pytest.approx(
-        60.0 + work['allocation_seconds'] + 0.35)
+        60.0 + work['allocation_seconds'] + work['width_seconds'] + 0.35 / 3 + 0.4 / 3)
 
 
 def test_fixed_two_scale_on_the_residual_fixture_is_the_shared_win_case():
@@ -310,10 +318,10 @@ def test_comparator_unavailable_when_two_scale_endpoint_missing():
 
 def test_row_builder_counts_exact_reads_per_target():
     words = ('PLAY', 'RUNNING')
-    score_frames = [3100, 3260]
+    score_frames = {'PLAY': [3100, 3260], 'RUNNING': [3100, 3260]}
     ocrs = {'PLAY': ('PLAY', 'PLA Y'), 'RUNNING': ('RUNNING', 'RUNNING')}
     text = [{'target': word, 'frame': str(frame), 'ocr': ocr, 'exact': int(ocr == word)}
-            for word in words for frame, ocr in zip(score_frames, ocrs[word])]
+            for word in words for frame, ocr in zip(score_frames[word], ocrs[word])]
     context = [{'frame': str(frame), 'off_target_psnr_db': 30.0 + frame / 1000}
                for frame in range(25)]
     native_context = {str(frame): 30.0 + frame / 1000 for frame in range(25)}
@@ -321,8 +329,30 @@ def test_row_builder_counts_exact_reads_per_target():
         words, score_frames, text, context, native_context,
         {'split': {'failed': False, 'realized_splits': 16}}, {'end_to_end_seconds': 42.0})
     assert built['PLAY_exact'] == 1 and built['RUNNING_exact'] == 2
+    assert built['exact_reads'] == 3
+    assert built['cer_errors'] == 1 and built['cer_characters'] == 22
     assert built['guard_pass'] == 'True' and built['mean_context_delta_db'] == 0.0
     assert built['replay_seconds'] == 42.0
+
+
+@pytest.mark.parametrize('mutation', ('swapped', 'missing', 'duplicate'))
+def test_row_builder_rejects_swapped_missing_or_duplicate_word_frame_pairs(mutation):
+    words = ('BEDDING', 'COTTON')
+    frames = {'BEDDING': [25, 33], 'COTTON': [7, 26]}
+    text = [{'target': word, 'frame': str(frame), 'ocr': word, 'exact': 1}
+            for word, ids in frames.items() for frame in ids]
+    if mutation == 'swapped':
+        text[0]['target'] = 'COTTON'
+    elif mutation == 'missing':
+        text.pop()
+    else:
+        text[-1] = dict(text[0])
+    context = [{'frame': str(frame), 'off_target_psnr_db': 30.0} for frame in range(25)]
+    with pytest.raises(ValueError, match='Invalid score rows'):
+        ev.row_from_scored_artifacts(words, frames, text, context,
+                                     {str(frame): 30.0 for frame in range(25)},
+                                     {'split': {'failed': False, 'realized_splits': 16}},
+                                     {'end_to_end_seconds': 1.0})
 
 
 def test_cross_target_ocr_change_does_not_leak_into_the_other_target():
@@ -345,11 +375,11 @@ def test_cross_target_ocr_change_does_not_leak_into_the_other_target():
 def test_row_builder_rejects_inconsistent_exact_flags():
     text = [{'target': 'A', 'frame': '1', 'ocr': 'A', 'exact': '0'},
             {'target': 'A', 'frame': '2', 'ocr': 'A', 'exact': '1'},
-            {'target': 'B', 'frame': '1', 'ocr': 'B', 'exact': '1'},
-            {'target': 'B', 'frame': '2', 'ocr': 'B', 'exact': '1'}]
+            {'target': 'B', 'frame': '3', 'ocr': 'B', 'exact': '1'},
+            {'target': 'B', 'frame': '4', 'ocr': 'B', 'exact': '1'}]
     context = [{'frame': str(frame), 'off_target_psnr_db': 30.0} for frame in range(25)]
-    with pytest.raises(ValueError):
-        ev.row_from_scored_artifacts(('A', 'B'), [1, 2], text, context,
+    with pytest.raises(ValueError, match='Invalid score rows'):
+        ev.row_from_scored_artifacts(('A', 'B'), {'A': [1, 2], 'B': [3, 4]}, text, context,
                                      {str(frame): 30.0 for frame in range(25)},
                                      {'split': {'failed': False, 'realized_splits': 0}},
                                      {'end_to_end_seconds': 1.0})
@@ -360,6 +390,7 @@ def test_row_builder_rejects_inconsistent_exact_flags():
 def test_matched_validation_accepts_identical_installation_and_schedule():
     result = evaluate()
     assert result['matched_validation']['all_matched'] is True
+    assert result['matched_validation']['pairs_compared'] == 6
     assert 'installation.json sha256' in result['matched_validation']['compared_fields']
     assert 'photo_frames' in result['matched_validation']['compared_fields']
 
@@ -373,6 +404,19 @@ def test_matched_validation_detects_divergent_photos_or_installation():
     problems = result['matched_validation']['problems']
     assert any('photo_frames' in problem for problem in problems)
     assert any('installation' in problem for problem in problems)
+    assert result['status'] == 'undetermined'
+
+
+def test_matched_validation_rejects_fields_missing_on_both_sides():
+    receipts, installation, schedule = receipts_fixture()
+    for family in ('plane_control', 'two_scale'):
+        receipts[(family, 'AD', SEEDS[0])].pop('photo_frames')
+    result = evaluate(receipts=receipts, installation=installation, schedule=schedule)
+    assert result['matched_validation']['all_matched'] is False
+    assert any('AD/43:control missing receipt field:photo_frames' == problem
+               for problem in result['matched_validation']['problems'])
+    assert any('AD/43:candidate missing receipt field:photo_frames' == problem
+               for problem in result['matched_validation']['problems'])
     assert result['status'] == 'undetermined'
 
 
@@ -392,10 +436,87 @@ def test_two_scale_width_selection_is_charged_once_per_direction():
     result = evaluate(width_seconds={'DA': 2.0, 'AD': 3.0})
     accounting = result['compute']['two_scale']
     work = choices_fixture()['per_seed_feature_work']['43']
-    intrinsic = work['restore_seconds'] + work['feature_seconds'] + work['allocation_seconds']
-    assert accounting['DA']['43'] == pytest.approx(60.0 + intrinsic + 2.0 + 0.9)
-    assert accounting['AD']['43'] == pytest.approx(60.0 + intrinsic + 3.0 + 0.9)
+    assert accounting['DA']['43'] == pytest.approx(60.0 + work['allocation_seconds'])
+    assert accounting['AD']['43'] == pytest.approx(60.0 + work['allocation_seconds'])
+    fixed = result['compute']['policies']['fixed_two_scale']['43']
+    assert fixed == pytest.approx(60.0 + work['allocation_seconds'] + work['width_seconds']
+                                   + 2.0 / 3 + 0.4 / 3)
     assert 'width_selection' in result['compute']['online_work_sources']
+    assert 'standalone single-seed' in result['compute']['online_work_sources']['shared_attribution']
+
+
+def test_fixed_two_scale_combined_choice_charge_changes_the_180_second_gate():
+    choices = choices_fixture(combined='DA', candidate='DA')
+    choices['seconds']['combined'] = 9.0
+    for seed in SEEDS:
+        choices['per_seed_feature_work'][str(seed)]['width_seconds'] = 1.0
+        choices['per_seed_feature_work'][str(seed)]['allocation_seconds'] = 1.0
+    directions = {'DA': {seed: row((5, 2), replay=175.0, case='DA') for seed in SEEDS},
+                  'AD': {seed: row((4, 2), replay=175.0, case='AD') for seed in SEEDS}}
+    result = evaluate(choices=choices, two_scale=directions, width_seconds={'DA': 3.0, 'AD': 3.0})
+    fixed = result['policies']['fixed_two_scale']
+    assert fixed['case'] == 'DA'
+    assert fixed['seeds'][0]['compute_seconds'] == pytest.approx(181.0)
+    assert fixed['seeds'][0]['eligible'] is False
+    assert fixed['all_selected_guards'] is False
+
+
+def test_final_decision_rejects_partial_duplicate_or_unknown_room_identities():
+    batch = importlib.import_module('run_split_or_rescan_stage5_development_batch')
+    first, second = ev.REQUIRED_ROOM_IDS
+    batch.require_final_room_ids([first, second], [first, second])
+    for room_ids in ([first], [first, first], [first, 'unregistered_room']):
+        with pytest.raises(ValueError, match='exactly the registered room identities'):
+            batch.require_final_room_ids(room_ids, [first, second])
+
+
+def test_scoring_and_report_entry_points_reject_before_opening_outcomes(monkeypatch):
+    batch = importlib.import_module('run_split_or_rescan_stage5_development_batch')
+    runner = importlib.import_module('run_split_or_rescan_stage5_two_scale')
+
+    def reject_early(_manifest=None):
+        raise ValueError('both room choice seals are required')
+
+    monkeypatch.setattr(batch.two_scale_runner, 'verify_choice_seals', reject_early)
+    monkeypatch.setattr(batch.trial.replay, 'score', lambda *_: pytest.fail('opened outcomes early'))
+    with pytest.raises(ValueError, match='both room choice seals'):
+        batch.phase_score(SimpleNamespace(room=ev.REQUIRED_ROOM_IDS[0]))
+
+    monkeypatch.setattr(runner, 'verify_math_unchanged', lambda: None)
+    monkeypatch.setattr(runner, 'verify_choice_seals', reject_early)
+    monkeypatch.setattr(sys, 'argv', ['run_split_or_rescan_stage5_two_scale.py', 'report',
+                                      '--room', ev.REQUIRED_ROOM_IDS[0]])
+    with pytest.raises(ValueError, match='both room choice seals'):
+        runner.main()
+
+
+def test_one_room_decision_flag_is_rejected_before_reading_scored_rows():
+    batch = importlib.import_module('run_split_or_rescan_stage5_development_batch')
+    with pytest.raises(ValueError, match='does not accept --room'):
+        batch.phase_decide(SimpleNamespace(room=ev.REQUIRED_ROOM_IDS[0]))
+
+
+def test_removed_or_altered_endpoint_evidence_is_unverified(tmp_path):
+    batch = importlib.import_module('run_split_or_rescan_stage5_development_batch')
+    artifact = tmp_path / 'text.csv'
+    artifact.write_text('sealed score rows', encoding='utf-8')
+    key = 'plane_control|DA|43'
+    digest = batch.sha(artifact)
+    evidence = {key: {'paths_sha256': {artifact.resolve().as_posix(): digest}}}
+    assert batch.verify_endpoint_evidence(evidence, [key])[key]['verified'] is True
+    artifact.write_text('altered score rows', encoding='utf-8')
+    assert batch.verify_endpoint_evidence(evidence, [key])[key]['verified'] is False
+    artifact.unlink()
+    assert batch.verify_endpoint_evidence(evidence, [key])[key]['verified'] is False
+
+
+def test_preflight_timestamp_reader_accepts_the_preserved_v1_verified_utc():
+    preflight = importlib.import_module('preflight_split_or_rescan_stage5_development_rooms')
+    lock = Path('results/split_or_rescan/stage5_development_first_amendment_20261205') \
+        / 'cpu_preflight/amendment_runner_lock.json'
+    saved = json.loads(lock.read_text(encoding='utf-8-sig'))
+    assert 'registered_utc' not in saved and 'verified_utc' in saved
+    assert preflight.registered_utc(lock) == saved['verified_utc']
 
 
 # --- Released-rows dry run -------------------------------------------------------------------
@@ -426,6 +547,74 @@ def test_released_rank30_fixed_policies_reproduce():
 
 
 @pytest.mark.skipif(not (RELEASED_TWO_SCALE / 'decision.json').is_file(),
+                    reason='released rank30 two-scale artifacts are not present')
+def test_production_score_adapter_reproduces_released_word_cer_and_paired_records():
+    protocol = json.loads((RELEASED_TWO_SCALE / 'protocol.json').read_text(encoding='utf-8-sig'))
+    words = tuple(protocol['roles'])
+    score_frames = {word: protocol['roles'][word]['score'] for word in words}
+    matrix = RELEASED_MATRIX
+    totals = {word: 0 for word in words}
+    cer_errors = cer_characters = 0
+    candidate_rows, control_rows = {}, {}
+    for seed in SEEDS:
+        branch = RELEASED_TWO_SCALE / f'seed{seed}' / 'DA'
+        context = list(csv.DictReader((branch / 'context.csv').open(encoding='utf-8-sig', newline='')))
+        text = list(csv.DictReader((branch / 'text.csv').open(encoding='utf-8-sig', newline='')))
+        native_rows = csv.DictReader((matrix / f'seed{seed}' / 'AA' / 'context.csv').open(
+            encoding='utf-8-sig', newline=''))
+        native_context = {row['frame']: float(row['off_target_psnr_db']) for row in native_rows}
+        receipt = json.loads((branch / 'receipt.json').read_text(encoding='utf-8-sig'))
+        timing = json.loads((branch / 'measured_replay_work.json').read_text(encoding='utf-8-sig'))
+        metrics = ev.row_from_scored_artifacts(words, score_frames, text, context, native_context,
+                                               receipt, timing)
+        for word in words:
+            totals[word] += metrics[f'{word}_exact']
+        for row in text:
+            computed = ev.character_edit_distance(row['target'], row['ocr']) / len(row['target'])
+            assert float(row['cer']) == pytest.approx(computed)
+        cer_errors += metrics['cer_errors']
+        cer_characters += metrics['cer_characters']
+        candidate_rows[seed] = {(row['target'], row['frame']): row for row in text}
+
+        control = matrix.parent / 'plane_DA' / f'seed{seed}' / 'DA' / 'text.csv'
+        control_rows[seed] = {(row['target'], row['frame']): row for row in
+                              csv.DictReader(control.open(encoding='utf-8-sig', newline=''))}
+
+    decision = json.loads((RELEASED_TWO_SCALE / 'decision.json').read_text(encoding='utf-8-sig'))
+    assert totals == decision['revised']['raw_by_word'] == {'BEDDING': 4, 'COTTON': 0}
+    assert sum(totals.values()) == decision['revised']['raw_exact'] == 4
+    assert cer_characters == 3 * sum(2 * len(word) for word in words) == 78
+    pairs = list(csv.DictReader((RELEASED_TWO_SCALE / 'paired_reads.csv').open(
+        encoding='utf-8-sig', newline='')))
+    assert len(pairs) == 12
+    for pair in pairs:
+        key = pair['word'], pair['frame']
+        candidate, control = candidate_rows[int(pair['seed'])][key], control_rows[int(pair['seed'])][key]
+        assert pair['revised_ocr'] == candidate['ocr']
+        assert int(pair['revised_exact']) == int(candidate['exact'])
+        assert pair['original_ocr'] == control['ocr']
+        assert int(pair['original_exact']) == int(control['exact'])
+        assert float(control['cer']) == pytest.approx(
+            ev.character_edit_distance(pair['word'], pair['original_ocr']) / len(pair['word']))
+        assert float(candidate['cer']) == pytest.approx(
+            ev.character_edit_distance(pair['word'], pair['revised_ocr']) / len(pair['word']))
+    assert sum(int(pair['revised_exact']) for pair in pairs) == 4
+    assert sum(int(pair['original_exact']) for pair in pairs) == 4
+    assert cer_errors == sum(ev.character_edit_distance(pair['word'], pair['revised_ocr'])
+                             for pair in pairs)
+    assert cer_errors == 30 and cer_characters == 78
+    assert decision['original_plane']['raw_exact'] == 4
+
+
+def test_released_ad_direction_is_unavailable_not_zero():
+    assert not (RELEASED_TWO_SCALE / 'seed43' / 'AD').exists()
+    result = ev.family_oracle({}, {('two_scale', 'DA'): True, ('two_scale', 'AD'): False})
+    assert result['status'] == 'undetermined'
+    assert result['missing'] == ["('two_scale', 'AD')"]
+    assert result['value'] is None
+
+
+@pytest.mark.skipif(not (RELEASED_TWO_SCALE / 'decision.json').is_file(),
                     reason='released two-scale decision is not present')
 def test_released_two_scale_decision_is_internally_consistent():
     decision = json.loads((RELEASED_TWO_SCALE / 'decision.json').read_text(encoding='utf-8-sig'))
@@ -446,11 +635,14 @@ def test_released_two_scale_decision_is_internally_consistent():
                                         and 0 <= seed_row['compute_seconds'] <= 180)
 
 
-def test_readiness_gate_requires_determined_matched_rooms_and_a_qualifying_package_lead():
+def test_readiness_gate_requires_both_registered_determined_rooms_and_a_qualifying_lead():
     ordinary = ordinary_fixture()
     del ordinary['EA']
     broken = evaluate(ordinary=ordinary)
-    gate = ev.readiness_gate({'a': broken, 'b': broken})
+    broken_a, broken_b = dict(broken), dict(broken)
+    broken_a['room'], broken_b['room'] = ev.REQUIRED_ROOM_IDS
+    gate = ev.readiness_gate({ev.REQUIRED_ROOM_IDS[0]: broken_a,
+                              ev.REQUIRED_ROOM_IDS[1]: broken_b})
     assert gate['ready'] is False
     assert gate['all_rooms_determined'] is False
 
@@ -459,8 +651,13 @@ def test_readiness_gate_requires_determined_matched_rooms_and_a_qualifying_packa
                     plane=plane_fixture((1, 1)))
     assert good['status'] == 'determined'
     assert good['development_gain'] is True
-    gate = ev.readiness_gate({'a': good})
+    with pytest.raises(ValueError, match='exactly the registered rooms'):
+        ev.readiness_gate({ev.REQUIRED_ROOM_IDS[0]: good})
+    good_a, good_b = dict(good), dict(good)
+    good_a['room'], good_b['room'] = ev.REQUIRED_ROOM_IDS
+    gate = ev.readiness_gate({ev.REQUIRED_ROOM_IDS[0]: good_a,
+                              ev.REQUIRED_ROOM_IDS[1]: good_b})
     assert gate['ready'] is True
-    assert gate['qualifying_rooms'] == ['a']
-    assert gate['package_leads']['a'] >= 1
-    assert gate['selection_value_leads']['a'] == good['lead_selection_value']
+    assert gate['qualifying_rooms'] == list(ev.REQUIRED_ROOM_IDS)
+    assert all(value >= 1 for value in gate['package_leads'].values())
+    assert gate['selection_value_leads'][ev.REQUIRED_ROOM_IDS[0]] == good['lead_selection_value']
