@@ -33,6 +33,24 @@ RATES = {
 }
 
 
+def driver_version():
+    try:
+        return subprocess.check_output(
+            ["nvidia-smi", "--query-gpu=driver_version", "--format=csv,noheader"],
+            text=True,
+        ).strip()
+    except subprocess.CalledProcessError as error:
+        if error.returncode != 18:
+            raise
+        try:
+            version = Path("/sys/module/nvidia/version").read_text().strip()
+        except OSError:
+            raise error from None
+        print(f"NVML driver/library mismatch. Recording loaded kernel driver {version}.",
+              flush=True)
+        return f"{version} (loaded kernel module, NVML unavailable)"
+
+
 def load_scan(run, *, load_mesh=True):
     audit = run / "dataset_audit"
     size = tuple(json.loads((audit / "preflight.json").read_text())["native_rgb_size"])
@@ -218,8 +236,7 @@ def train(run, out, count, steps=CHECKPOINTS[-1], *, quality=False, resume=False
             "learning_rates": RATES, "objective": "0.8 RGB L1 + 0.2 DSSIM" if quality else
             json.loads((baseline / "protocol.json").read_text())["rgb_objective"],
             "near_m": .05, "far_m": 20., "gpu": torch.cuda.get_device_name(), "torch": torch.__version__,
-            "driver": subprocess.check_output(["nvidia-smi", "--query-gpu=driver_version",
-                                              "--format=csv,noheader"], text=True).strip(),
+            "driver": driver_version(),
             "input_sha256": {str(path): painter.sha(path) for path in inputs},
             "source_sha256": {str(path): painter.sha(path) for path in sources},
         } | ({"quality_mode": True, "posed_rgb": True, "growth_headroom_mib": growth_headroom_mib,

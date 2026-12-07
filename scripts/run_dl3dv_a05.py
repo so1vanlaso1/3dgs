@@ -88,7 +88,7 @@ def preprocess(folder, names, metadata, destination):
     return rgb, rectified_k.astype(np.float32)
 
 
-def triangulate(rgb, views, ks, fit):
+def triangulate(rgb, views, ks, fit, *, offsets=(1, 2, 3, 4), max_points=100000):
     # Match and triangulate only images from the official input split.
     sift = cv2.SIFT_create(nfeatures=2500)
     matcher = cv2.BFMatcher(cv2.NORM_L2)
@@ -99,7 +99,7 @@ def triangulate(rgb, views, ks, fit):
 
     points, colors = [], []
     for i, (key_i, desc_i) in enumerate(features):
-        for j in range(i + 1, min(i + 5, len(features))):
+        for j in (i + offset for offset in offsets if i + offset < len(features)):
             key_j, desc_j = features[j]
             if desc_i is None or desc_j is None or min(len(desc_i), len(desc_j)) < 2:
                 continue
@@ -132,7 +132,7 @@ def triangulate(rgb, views, ks, fit):
             keep = ((error_i < 2) & (error_j < 2) & (z_i > .05) & (z_j > .05) &
                     (z_i < 20) & (z_j < 20) & (cosine < math.cos(math.radians(1))))
             xy = np.rint(uv_i[keep] - .5).astype(int)
-            xy = np.clip(xy, [0, 0], np.array(SIZE) - 1)
+            xy = np.clip(xy, [0, 0], np.array(rgb.shape[1:3][::-1]) - 1)
             points.append(xyz[keep])
             colors.append(rgb[fit[i], xy[:, 1], xy[:, 0]] / 255.)
 
@@ -142,8 +142,8 @@ def triangulate(rgb, views, ks, fit):
     _, unique = np.unique(np.floor(xyz / .003).astype(np.int64), axis=0, return_index=True)
     if len(unique) < 100:
         raise ValueError(f"Only {len(unique)} input-only points triangulated; need at least 100")
-    if len(unique) > 100000:
-        unique = np.random.default_rng(43).choice(unique, 100000, replace=False)
+    if len(unique) > max_points:
+        unique = np.random.default_rng(43).choice(unique, max_points, replace=False)
     xyz = xyz[unique]
     distances, _ = cKDTree(xyz).query(xyz, k=4)
     scale = np.clip(np.square(distances[:, 1:]).mean(axis=1) ** .5, .002, .15)

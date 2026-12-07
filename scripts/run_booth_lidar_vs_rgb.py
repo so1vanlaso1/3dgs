@@ -28,6 +28,8 @@ ARMS = ("lidar_surface", "rgb_only")
 METRICS = ("psnr_db", "ssim")
 NATIVE_SIZE = (1920, 1440)
 SEED = 43
+COLMAP_POSES = "Fit-only RGB COLMAP, held-out poses from RGB 2D-3D localization"
+RECORDED_POSES = "Recorded Stray Scanner poses and intrinsics"
 
 
 def sha(path):
@@ -261,7 +263,7 @@ def lidar_scale(archive, fit, centers):
     return scale, np.percentile(residuals, [50, 90]).tolist()
 
 
-def depth_image(archive, frame, maps):
+def depth_image(archive, frame, maps=None):
     depth, confidence = [
         cv2.imdecode(np.frombuffer(archive.read(f"{CAPTURE}/{kind}/{frame:06d}.png"), np.uint8),
                      cv2.IMREAD_UNCHANGED)
@@ -271,17 +273,26 @@ def depth_image(archive, frame, maps):
             or confidence.shape != depth.shape or depth.dtype != np.uint16 or confidence.dtype != np.uint8):
         raise ValueError(f"Invalid depth/confidence at frame {frame}")
     valid = (depth >= 250) & (depth <= 5000) & (confidence == 2)
-    return cv2.remap(np.where(valid, depth, 0).astype(np.uint16), *maps, cv2.INTER_NEAREST)
+    depth = np.where(valid, depth, 0).astype(np.uint16)
+    return cv2.remap(depth, *maps, cv2.INTER_NEAREST) if maps is not None else depth
 
 
-def lidar_cloud(archive, out, fit, images, camera, views, centers, count):
+def lidar_cloud(archive, out, fit, images, camera, views, centers, count, *, recorded_depth_ks=None):
     import open3d as o3d
 
     started = perf_counter()
-    scale, residuals = lidar_scale(archive, fit, centers[:len(fit)])
     size = (256, 192)
-    _, k, maps = rectification(camera, size)
-    intrinsic = o3d.core.Tensor(k)
+    if recorded_depth_ks is None:
+        scale, residuals = lidar_scale(archive, fit, centers[:len(fit)])
+        _, k, maps = rectification(camera, size)
+        intrinsics = [o3d.core.Tensor(k)] * len(fit)
+        source = "High-confidence fit-view iPhone depth fused using shared RGB-only COLMAP poses"
+        scale_receipt = {"metres_per_colmap_unit": scale, "odometry_similarity_residual_median_p90_m": residuals}
+    else:
+        scale, maps = 1., None
+        intrinsics = [o3d.core.Tensor(k) for k in recorded_depth_ks]
+        source = "High-confidence fit-view iPhone depth fused using recorded Stray Scanner poses"
+        scale_receipt = {"metres_per_world_unit": scale}
     f32 = o3d.core.Dtype.Float32
     volume = o3d.t.geometry.VoxelBlockGrid(
         attr_names=("tsdf", "weight", "color"), attr_dtypes=(f32, f32, f32),
@@ -289,12 +300,14 @@ def lidar_cloud(archive, out, fit, images, camera, views, centers, count):
         device=o3d.core.Device("CPU:0"),
     )
     used = []
-    for index, frame in enumerate(fit):
+    for index, (frame, intrinsic) in enumerate(zip(fit, intrinsics, strict=True)):
         depth = depth_image(archive, frame, maps)
         if not depth[::4, ::4].any():
             continue
         bgr = cv2.imread(str(images / name(frame)), cv2.IMREAD_COLOR)
-        color = cv2.remap(cv2.resize(bgr, size, interpolation=cv2.INTER_AREA), *maps, cv2.INTER_LINEAR)
+        color = cv2.resize(bgr, size, interpolation=cv2.INTER_AREA)
+        if maps is not None:
+            color = cv2.remap(color, *maps, cv2.INTER_LINEAR)
         rgb = cv2.cvtColor(color, cv2.COLOR_BGR2RGB).astype(np.float32) / 255
         metric_depth = o3d.t.geometry.Image(depth.astype(np.float32) * .001)
         color_image = o3d.t.geometry.Image(rgb)
@@ -328,10 +341,10 @@ def lidar_cloud(archive, out, fit, images, camera, views, centers, count):
     points = np.einsum("ni,nij->nj", weights, triangles[selected])
     colors = np.einsum("ni,nij->nj", weights, np.asarray(mesh.vertex_colors)[indices[selected]])
     write_json(out / "lidar_fusion.json", {
-        "metres_per_colmap_unit": scale, "odometry_similarity_residual_median_p90_m": residuals,
+        **scale_receipt,
         "voxel_metres": .01, "triangles": len(indices), "integrated_fit_ids": used,
         "seconds": perf_counter() - started,
-        "source": "High-confidence fit-view iPhone depth fused using shared RGB-only COLMAP poses",
+        "source": source,
     })
     return points, colors
 
@@ -375,10 +388,20 @@ def build_inputs(args, out, archive, archive_sha, size, images, model, registere
         rgb[index] = cv2.cvtColor(cv2.remap(image, *maps, cv2.INTER_LINEAR), cv2.COLOR_BGR2RGB)
     rgb.flush()
     del rgb
-    np.savez(shared / "cameras.npz", fit=np.arange(len(fit)),
-             heldout=np.arange(len(fit), len(all_frames)),
-             views=views.astype(np.float32), ks=np.repeat(k[None], len(all_frames), axis=0).astype(np.float32),
-             positions_m=centers.astype(np.float32))
+    ks = np.repeat(k[None], len(all_frames), axis=0)
+    return save_prepared(out, archive_sha, size, fit, heldout, views, ks, centers, arm_seeds,
+                         requested_fit, requested_heldout)
+
+
+def save_prepared(out, archive_sha, size, fit, heldout, views, ks, centers, arm_seeds,
+                  requested_fit, requested_heldout, *, pose_source=COLMAP_POSES, depth_ks=None,
+                  source_path=Path(__file__)):
+    shared = out / "shared"
+    seed_count = len(arm_seeds["rgb_only"]["points"])
+    camera_fields = {"depth_ks": depth_ks.astype(np.float32)} if depth_ks is not None else {}
+    np.savez(shared / "cameras.npz", fit=np.arange(len(fit)), heldout=np.arange(len(fit), len(fit) + len(heldout)),
+             views=views.astype(np.float32), ks=ks.astype(np.float32), positions_m=centers.astype(np.float32),
+             **camera_fields)
     common_hashes = {filename: sha(shared / filename) for filename in ("rgb.npy", "cameras.npz")}
     for arm in ARMS:
         folder = out / arm / "prepared"
@@ -391,19 +414,20 @@ def build_inputs(args, out, archive, archive_sha, size, images, model, registere
         np.savez_compressed(folder / "seeds.npz", **arm_seeds[arm])
         write_json(folder / "inputs.json", {
             "archive_sha256": archive_sha, "fit_frame_ids": fit, "heldout_frame_ids": heldout,
-            "seed_count": len(points), "shared_sha256": common_hashes,
-            "pose_source": "Fit-only RGB COLMAP, held-out poses from RGB 2D-3D localization",
+            "seed_count": seed_count, "shared_sha256": common_hashes, "pose_source": pose_source,
             "initialization": ("Fit-view LiDAR TSDF mesh" if arm == "lidar_surface"
-                               else "Fit-view RGB COLMAP sparse points"),
+                               else ("Fit-view RGB points triangulated with recorded poses" if depth_ks is not None
+                                     else "Fit-view RGB COLMAP sparse points")),
         })
     write_json(out / "prepared.json", {
-        "archive_sha256": archive_sha, "rgb_size": size, "seed_count": len(points),
+        "archive_sha256": archive_sha, "rgb_size": size, "seed_count": seed_count,
+        "pose_source": pose_source,
         "fit_views": len(fit), "heldout_views": len(heldout),
         "requested_fit_views": len(requested_fit), "requested_heldout_views": len(requested_heldout),
         "seed_sha256": {arm: sha(out / arm / "prepared/seeds.npz") for arm in ARMS},
-        "source_sha256": sha(Path(__file__)),
+        "source_sha256": sha(source_path),
     })
-    return len(points)
+    return seed_count
 
 
 def verify_prepared(root):
@@ -486,9 +510,10 @@ def poster_crop(box, camera, size):
     left, top, right, bottom = box
     corners = np.array([[left, top], [right, top], [left, bottom], [right, bottom]], dtype=np.float64)
     corners *= np.array(size) / NATIVE_SIZE
-    _, k, _ = rectification(camera, size)
-    distortion = np.array([camera.params[-1], 0., 0., 0.])
-    corners = cv2.undistortPoints(corners[:, None, :], k, distortion, P=k)[:, 0]
+    if camera is not None:
+        _, k, _ = rectification(camera, size)
+        distortion = np.array([camera.params[-1], 0., 0., 0.])
+        corners = cv2.undistortPoints(corners[:, None, :], k, distortion, P=k)[:, 0]
     lower = np.maximum(np.floor(corners.min(axis=0)), [0, 0]).astype(int)
     upper = np.minimum(np.ceil(corners.max(axis=0)), size).astype(int)
     if np.any(upper <= lower):
@@ -507,13 +532,19 @@ def evaluate(args, out, prepared):
     with torch.inference_mode(), ZipFile(args.archive) as archive:
         size, images, split, views, ks = load_posed(prepared / "rgb_only/prepared")
         inputs = read_json(prepared / "rgb_only/prepared/inputs.json")
-        scale = read_json(prepared / "shared/lidar_fusion.json")["metres_per_colmap_unit"]
-        source_model = read_json(prepared / "shared/registration.json")["largest_model"]
-        map_model = pycolmap.Reconstruction(prepared / "shared/sparse" / str(source_model))
-        camera = next(iter(map_model.cameras.values()))
         depth_size = (256, 192)
-        depth_k, _, maps = rectification(camera, depth_size)
-        depth_k = torch.as_tensor(depth_k, dtype=ks.dtype, device=ks.device)
+        fusion = read_json(prepared / "shared/lidar_fusion.json")
+        if "depth_ks" in split:
+            camera, maps = None, None
+            scale, depth_ks = fusion["metres_per_world_unit"], split["depth_ks"]
+        else:
+            scale = fusion["metres_per_colmap_unit"]
+            source_model = read_json(prepared / "shared/registration.json")["largest_model"]
+            map_model = pycolmap.Reconstruction(prepared / "shared/sparse" / str(source_model))
+            camera = next(iter(map_model.cameras.values()))
+            depth_k, _, maps = rectification(camera, depth_size)
+            depth_ks = np.broadcast_to(depth_k, (len(ks), 3, 3)).copy()
+        depth_ks = torch.as_tensor(depth_ks, dtype=ks.dtype, device=ks.device)
         poster = read_json(ROOT / "scripts/newscan_evaluation_regions.json")["poster_native_xyxy"]
         checkpoints, models, results, pairs = {}, {}, {}, []
         for arm in ARMS:
@@ -536,7 +567,7 @@ def evaluate(args, out, prepared):
                 state, degree = models[arm]
                 pixels, _ = render(state, views[index], ks[index], *size, degree)
                 predicted = pixels[0].clamp(0., 1.).cpu().numpy()
-                rendered_depth, alpha = render(state, views[index], depth_k, *depth_size, degree, depth=True)
+                rendered_depth, alpha = render(state, views[index], depth_ks[index], *depth_size, degree, depth=True)
                 depth = rendered_depth[0, :, :, 3].cpu().numpy() * scale
                 hit = valid & (alpha[0, :, :, 0].cpu().numpy() >= .5) & np.isfinite(depth) & (depth > 0)
                 errors = np.abs(depth[hit] - measured[hit])
@@ -597,6 +628,9 @@ def compare_html(out, receipt, summary, pairs, steps):
                 figures.append(f'<figure><a href="{path}"><img src="{path}" loading="lazy" '
                                f'alt="Recorded RGB, LiDAR surface and RGB-only render for frame {pair["frame"]}"></a></figure>')
     psnr_delta = summary["lidar_surface"]["psnr_db"] - summary["rgb_only"]["psnr_db"]
+    recorded = receipt.get("pose_source") == RECORDED_POSES
+    fit_verb, heldout_verb = ("used", "used") if recorded else ("registered", "localized")
+    camera_description = "recorded Stray Scanner cameras" if recorded else "RGB-estimated cameras"
     html = f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Newscan booth initialization comparison</title>
@@ -606,21 +640,21 @@ table{{width:100%;border-collapse:collapse;background:white}}th,td{{text-align:l
 figure{{margin:20px 0}}img{{width:100%;height:auto}}.table{{overflow-x:auto}}
 </style>
 <main><h1>Newscan booth</h1>
-<p>{receipt["fit_views"]}/{receipt["requested_fit_views"]} fit cameras registered ·
-{len(pairs)}/{receipt["requested_heldout_views"]} held-out views localized ·
+<p>{receipt["fit_views"]}/{receipt["requested_fit_views"]} fit cameras {fit_verb} ·
+{len(pairs)}/{receipt["requested_heldout_views"]} held-out views {heldout_verb} ·
 {receipt["seed_count"]:,} initial Gaussians per arm · {steps:,} RGB training updates</p>
 <div class="table"><table><thead><tr><th>Initialization</th><th>PSNR (dB)</th><th>SSIM</th>
 <th>Depth coverage</th><th>Within 50 mm</th><th>Final Gaussians</th><th>Files</th></tr></thead>
 <tbody>{''.join(rows)}</tbody></table></div>
 <p>LiDAR-surface minus RGB-only PSNR is {psnr_delta:+.2f} dB. Depth columns use all eligible
 held-out iPhone LiDAR pixels as the denominator. Coverage requires valid rendered depth and opacity
-of at least 0.5. Both models use the same RGB-estimated cameras.</p>
+of at least 0.5. Both models use the same {camera_description}.</p>
 {''.join(figures)}</main></html>
 """
     (out / "comparison.html").write_text(html, encoding="utf-8")
 
 
-def run(args):
+def run(args, *, prepare_inputs=prepare, pose_source=COLMAP_POSES):
     archive, out, prepared = args.archive, args.output, args.prepared or args.output
     if not archive.is_file():
         raise SystemExit(f"Archive not found at {archive}. Place newscan.zip at the path you pass.")
@@ -628,6 +662,10 @@ def run(args):
         raise SystemExit("Install FFmpeg and place ffmpeg on PATH.")
     if args.colmap_cuda and not pycolmap.has_cuda:
         raise SystemExit("This PyCOLMAP build lacks CUDA. Omit --colmap-cuda to run COLMAP on CPU.")
+    if args.prepared is not None:
+        cached_source = read_json(prepared / "prepared.json").get("pose_source", COLMAP_POSES)
+        if cached_source != pose_source:
+            raise SystemExit(f"Prepared inputs use {cached_source}. This runner requires {pose_source}.")
     if not args.prepare_only:
         import fused_ssim  # noqa: F401
         import plyfile  # noqa: F401
@@ -649,8 +687,8 @@ def run(args):
         log.write("# Newscan booth LiDAR versus RGB initialization\n\n")
         try:
             if args.prepared is None:
-                log.write("Preparing fit-only RGB cameras and both initializations.\n\n")
-                prepare(args, out)
+                log.write(f"Preparing both initializations with {pose_source}.\n\n")
+                prepare_inputs(args, out)
             elif sha(archive) != ARCHIVE_SHA256:
                 raise ValueError("Prepared reuse requires the audited newscan.zip for held-out depth evaluation")
             receipt = verify_prepared(prepared)
@@ -677,20 +715,23 @@ def run(args):
             raise
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(*, prepare_inputs=prepare, pose_source=COLMAP_POSES):
+    parser = argparse.ArgumentParser(description=f"Compare Newscan booth initializations. Cameras: {pose_source}.")
     parser.add_argument("archive", type=Path, help="Audited newscan.zip")
     parser.add_argument("output", type=Path, help="New output directory")
     parser.add_argument("--steps", type=int, default=20_000, help="Updates per arm (default 20000)")
     parser.add_argument("--initial-gaussians", type=int, default=150_000,
-                        help="Maximum shared seed count, limited by distinct RGB tracks (default 150000)")
+                        help="Maximum shared seed count, limited by triangulated RGB points (default 150000)")
     parser.add_argument("--width", type=int, default=960, help="Landscape image width (default 960)")
-    parser.add_argument("--threads", type=int, default=min(8, os.cpu_count() or 1))
-    parser.add_argument("--overlap", type=int, default=18, help="Sequential matching overlap (default 18)")
-    parser.add_argument("--min-registration", type=float, default=.8, help="Required fit fraction (default 0.8)")
-    parser.add_argument("--colmap-cuda", action="store_true",
-                        help="Run fit-image SIFT extraction and matching with a CUDA-enabled PyCOLMAP build")
-    parser.add_argument("--exhaustive", action="store_true", help="Match all RGB pairs instead of sequential pairs")
+    if pose_source == COLMAP_POSES:
+        parser.add_argument("--threads", type=int, default=min(8, os.cpu_count() or 1))
+        parser.add_argument("--overlap", type=int, default=18, help="Sequential matching overlap (default 18)")
+        parser.add_argument("--min-registration", type=float, default=.8, help="Required fit fraction (default 0.8)")
+        parser.add_argument("--colmap-cuda", action="store_true",
+                            help="Run fit-image SIFT extraction and matching with a CUDA-enabled PyCOLMAP build")
+        parser.add_argument("--exhaustive", action="store_true", help="Match all RGB pairs instead of sequential pairs")
+    else:
+        parser.set_defaults(colmap_cuda=False)
     parser.add_argument("--frame-range", type=int, nargs=2, default=(0, 13601), metavar=("START", "STOP"),
                         help="Restrict the experiment to this half-open original frame range")
     parser.add_argument("--growth-headroom-mib", type=int, default=0, help="Optional per-arm CUDA growth guard")
@@ -700,7 +741,7 @@ def main():
     args = parser.parse_args()
     if args.width < 320 or args.width % 8:
         parser.error("--width must be at least 320 and divisible by eight")
-    if min(args.threads, args.overlap) < 1 or not 0 < args.min_registration <= 1:
+    if pose_source == COLMAP_POSES and (min(args.threads, args.overlap) < 1 or not 0 < args.min_registration <= 1):
         parser.error("Provide positive thread and overlap counts and registration in (0, 1]")
     if args.initial_gaussians < 100 or args.steps < 2 or args.growth_headroom_mib < 0:
         parser.error("Provide at least 100 initial Gaussians, two training updates and nonnegative headroom")
@@ -709,7 +750,7 @@ def main():
     args.archive = args.archive.resolve()
     args.output = args.output.resolve()
     args.prepared = args.prepared.resolve() if args.prepared else None
-    run(args)
+    run(args, prepare_inputs=prepare_inputs, pose_source=pose_source)
 
 
 if __name__ == "__main__":
