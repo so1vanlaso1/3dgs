@@ -5561,3 +5561,27 @@ Verified import with clean upstream main commit `512d366b67073d77ca099ede742683c
 ### 2026-12-07 - Identified a VRAM monitor for Calypso with broken NVML
 
 The reported loaded driver 595.99.02 is mismatched with the installed 595.112.07 module and NVML userspace library. The usual nvidia-smi utilization and process queries are unavailable in that state. If the training environment can still initialize CUDA, PyTorch mem_get_info can poll total and free VRAM per visible CUDA device through cudaMemGetInfo. This is device-wide memory use and does not measure compute utilization or per-process VRAM. Checked the API documentation. No remote monitoring command was executed. [PyTorch CUDA memory query](https://docs.pytorch.org/docs/stable/generated/torch.cuda.memory.mem_get_info.html)
+
+### 2026-12-07 - Diagnosed the stock baseline launch's CUDA build excerpt
+
+The Calypso compiler paths show that this excerpt is from the existing fork at `~/Downloads/3dgs/3dgs`, which the stock baseline launcher uses for preparation and common scoring. The excerpt terminates with Ninja's generic failure, but contains neither the first failing command nor its error. Supplied an isolated verbose extension probe using the confirmed CUDA 12.8 path and A6000 target, plus commands to extract the first failed compiler block. Neither training nor a new remote build was verified.
+
+### 2026-12-07 - Read the follow-up Calypso compiler process snapshot
+
+The pasted log shows Ninja running with two workers and CUDA 12.8 nvcc targeting sm_86. Two rasterizer compilation jobs were present, including ptxas assembling the 2DGS backward kernel. Only one of 51 jobs had reported completion. This snapshot is during the standalone extension probe, before benchmark training. The current attempt has no reported failure or completed extension load in the supplied excerpt.
+
+### 2026-12-07 - Checked the repeated CUDA build failure footer
+
+The new Calypso excerpt ends in Ninja failure after the fork's three visible C++ jobs completed. The pasted allocator note and final progress lines do not include the failing command. Requested the first compiler failure block from the previously captured build log so troubleshooting can proceed without another rebuild.
+
+### 2026-12-07 - Confirmed the fork CUDA extension on Calypso
+
+The user supplied the successful link command, the 2,352.66-second build receipt, the expected fork import path and the explicit CUDA extension loaded marker. The standalone fork probe succeeded. The next validation is the two-update stock baseline smoke test. The worker uses a separate extension cache for the official checkout, so its first launch can compile independently. No stock training result was supplied.
+
+### 2026-12-07 - Added a two-GPU stock DL3DV-140 launcher
+
+Added `scripts/run_dl3dv_stock_dual.py` to run one stock gsplat process per CUDA device. Alternates the pinned scene list into disjoint 70-scene assignments, stores each worker's output and log separately, and merges per-scene entries into the same equal-scene-weight summaries at 30k and 52k. The smoke mode assigns one scene and two updates to each GPU. Verified actual split retrieval, process and GPU environment assignments, and both 140-row reductions with synthetic worker scores. Stock training with two physical GPUs remains unverified. [Dual launcher](../scripts/run_dl3dv_stock_dual.py)
+
+### 2026-12-08 - Fixed the stock gsplat worker import
+
+The Calypso smoke log showed a successful fork CUDA build after about 38 minutes, followed by the stock worker rejecting the fork package path before training. The worker now puts the requested upstream checkout and its examples first on its import path, verifies the loaded gsplat package file and prints its location. A local subprocess test with a competing fork package on `PYTHONPATH` loaded the requested stock package and reached its trainer. The stock CUDA build and two training updates on Calypso remain unverified. The retry uses the same smoke configuration and reuses the existing prepared scene directory. [Worker](../scripts/dl3dv_stock_worker.py)

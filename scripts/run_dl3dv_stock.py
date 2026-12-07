@@ -72,7 +72,7 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--upstream", required=True, type=Path, help="Official gsplat checkout")
     parser.add_argument("--stock-python", required=True, type=Path,
-                        help="Python with that checkout installed editable")
+                        help="Python with the upstream trainer's dependencies installed")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--scene", action="append", help="Scene hash, repeat for multiple scenes")
     group.add_argument("--all", action="store_true", help="Run the complete 140-scene benchmark")

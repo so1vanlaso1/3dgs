@@ -63,11 +63,14 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("steps", type=int)
     args = parser.parse_args()
-    sys.path.insert(0, str(args.upstream / "examples"))
+    checkout = args.upstream.resolve()
+    sys.path[:0] = [str(checkout), str(checkout / "examples")]
     import gsplat
 
-    if not Path(gsplat.__file__).resolve().is_relative_to(args.upstream.resolve()):
-        raise RuntimeError(f"Install gsplat editable from {args.upstream}. Imported {gsplat.__file__}.")
+    package = Path(gsplat.__file__).resolve()
+    if package != checkout / "gsplat" / "__init__.py":
+        raise RuntimeError(f"Expected gsplat from {checkout}. Imported {package}.")
+    print(f"Stock gsplat imported from {package}", flush=True)
     import simple_trainer as stock
 
     stock.Parser = PreparedParser
