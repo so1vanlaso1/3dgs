@@ -5585,3 +5585,19 @@ Added `scripts/run_dl3dv_stock_dual.py` to run one stock gsplat process per CUDA
 ### 2026-12-08 - Fixed the stock gsplat worker import
 
 The Calypso smoke log showed a successful fork CUDA build after about 38 minutes, followed by the stock worker rejecting the fork package path before training. The worker now puts the requested upstream checkout and its examples first on its import path, verifies the loaded gsplat package file and prints its location. A local subprocess test with a competing fork package on `PYTHONPATH` loaded the requested stock package and reached its trainer. The stock CUDA build and two training updates on Calypso remain unverified. The retry uses the same smoke configuration and reuses the existing prepared scene directory. [Worker](../scripts/dl3dv_stock_worker.py)
+
+### 2026-12-08 - Identified the stock CUDA build's missing GLM header
+
+Calypso reached the official checkout's CUDA build. `PrimingChainEncoding.cu` failed when `Common.h` included `glm/gtc/type_ptr.hpp`. The compiler already listed the intended GLM include directory, and upstream tracks it as a Git submodule. Provided a checkout-specific command to initialize the pinned GLM commit and verify the header before retrying the same prepared smoke run. Stock compilation and training remain unverified. [Upstream submodule definition](https://github.com/nerfstudio-project/gsplat/blob/main/.gitmodules)
+
+The next Calypso paste showed a smoke retry without fresh progress lines. The launcher uses a separate revision-specific stock CUDA cache and reuses the existing prepared scene. Suggested checking the latest appended log lines and live compiler processes in a second terminal to distinguish compilation from earlier startup. No live Calypso process state was available.
+
+The follow-up process snapshot shows the smoke launcher and stock worker running, Ninja launched with two jobs, and CUDA compiling `RasterizeToPixels2DGSSerialBatchFwd.cu` from the official `gsplat-stock` checkout for `compute_86`. The snapshot confirms compilation activity at the time of the check. It gives no job count, link result or completed training updates.
+
+Checked CUDA extension cache reuse for the full benchmark. The stock launcher stores its revision-specific extension cache under the parent of its output directory, so sibling single-GPU outputs share it. The dual launcher nests both shard outputs under the batch directory and therefore shares a separate cache between the shards. Documented linking a fresh dual batch's cache path to the completed single-GPU smoke cache when the checkout and build settings match. No remote cache change was made.
+
+Reviewed the reported repeat builds. The fork had a logged include-path change, while the first stock build failed before linking because GLM was missing. The retry reached stock CUDA compilation, with no stock link result supplied. Suggested checking the latest build-parameter messages, compiler paths and cached shared objects to identify any further rebuild without restarting the job.
+
+Checked the local Windows fork cache. `.cache/torch_extensions/gsplat_cuda/gsplat_cuda.pyd` exists, and the local launcher selects that cache and CUDA architecture 7.5. No rebuild was started. An official Windows checkout needs a compatible Windows extension independently of the Calypso Linux build.
+
+The Calypso retry reported a successful CUDA build, loaded the official gsplat package, and stopped before training when `simple_trainer.py` could not import `tyro`. Checked the upstream trainer imports and example requirements. Provided an install command for the trainer's Python dependencies with constraints for the installed Torch and TorchVision versions, followed by an import verification using the stock cache. The package install and smoke test were not run remotely. [Upstream requirements](https://github.com/nerfstudio-project/gsplat/blob/512d366b67073d77ca099ede742683c165dfc23b/examples/requirements.txt)
