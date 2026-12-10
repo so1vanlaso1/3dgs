@@ -44,15 +44,18 @@ MEASUREMENTS = (*QUALITY, "gaussians", "peak_gaussians", "training_seconds", "wa
 FASTGS_PAPER = ("https://openaccess.thecvf.com/content/CVPR2026/papers/"
                 "Ren_FastGS_Training_3D_Gaussian_Splatting_in_100_Seconds_CVPR_2026_paper.pdf")
 PUBLISHED = (
-    ("FastGS", 9, 27.56, 0.797, "", 0.261, 0.40, "RTX 4090", "Table 1. Verify resize and split.", FASTGS_PAPER),
-    ("FastGS-Big", 9, 27.93, 0.820, "", 0.216, 1.15, "RTX 4090", "Table 1. Verify resize and split.", FASTGS_PAPER),
-    ("Counting Contributions (Decay)", 9, 27.30, 0.820, "", 0.186, 1.954, "A40",
+    ("FastGS", 9, 27.56, 0.797, "", 0.261, 0.40, 115.8, "", "RTX 4090",
+     "Table 1. Verify resize and split.", FASTGS_PAPER),
+    ("FastGS-Big", 9, 27.93, 0.820, "", 0.216, 1.15, 214.8, "", "RTX 4090",
+     "Table 1. Verify resize and split.", FASTGS_PAPER),
+    ("Counting Contributions (Decay)", 9, 27.30, 0.820, "", 0.186, 1.954, "", "", "A40",
      "Table 3. StopThePop backbone.", "https://arxiv.org/html/2610.27108v1"),
-    ("HiGS", 9, 27.81, 0.8254, 0.1666, "", 2.61, "RTX PRO 6000 Blackwell",
-     "Tables 1 and S5. Mean count calculated from nine per-scene counts.",
+    ("HiGS", 9, 27.81, 0.8254, 0.1666, "", 2.61, 49.3, 2.02, "RTX PRO 6000 Blackwell",
+     "Tables 1 and S5. Time and memory exclude the GPU image cache. Count is the mean of nine scenes.",
      "https://arxiv.org/html/2611.31918v1#S5"),
-    ("PennyGS", 7, 28.96, 0.855, 0.263, "", 1.57, "RTX 3060/3070/3090/4090",
-     "Table 4. Full-resolution seven-scene subset.", "https://arxiv.org/html/2611.27525v1"),
+    ("PennyGS", 7, 28.96, 0.855, 0.263, "", 1.57, 89, "", "RTX 4090 for time",
+     "Table 4. Full-resolution seven-scene subset. Quality averages across four GPU models.",
+     "https://arxiv.org/html/2611.27525v1"),
 )
 
 
@@ -165,6 +168,9 @@ def compiler_environment(env):
         env.pop("A05_MIP360_VCVARS", None)
     if not shutil.which("nvcc", path=env["PATH"]):
         raise RuntimeError("Install the CUDA Toolkit (12.8 for the managed environment) or set CUDA_HOME")
+    if os.name == "nt":
+        # The PyTorch extension builder uses the already activated Visual C++ toolchain.
+        env["DISTUTILS_USE_SDK"] = "1"
 
 
 def configure_python(args, root, source_hash, revision):
@@ -199,7 +205,14 @@ def configure_python(args, root, source_hash, revision):
                 run_logged([*pip, "--index-url", "https://download.pytorch.org/whl/cu128",
                             *TORCH_PACKAGES], env, log)
                 run_logged([*pip, *PACKAGES], env, log)
-                run_logged([*pip, "--no-build-isolation", FUSED_SSIM], env, log)
+                ssim_env = env.copy()
+                if os.name == "nt":
+                    # Select PyTorch's Windows/CUDA header path for the fused SSIM kernels.
+                    ssim_env["NVCC_PREPEND_FLAGS"] = (
+                        ssim_env.get("NVCC_PREPEND_FLAGS", "") +
+                        " -Xcompiler=/Zc:preprocessor -DWIN32_LEAN_AND_MEAN -D_WIN32=1 -DUSE_CUDA=1"
+                    ).strip()
+                run_logged([*pip, "--no-build-isolation", FUSED_SSIM], ssim_env, log)
                 write_json(installed, packages)
 
     glm = "gsplat/cuda/csrc/third_party/glm"
@@ -337,7 +350,8 @@ def publish_summary(root, jobs, records, errors, smoke):
               "and 10 frames per camera. PLY size is the uncompressed final export.", ""]
     if not smoke:
         fields = ("method", "scenes", "psnr", "ssim", "lpips_alex", "lpips_vgg",
-                  "gaussians_millions", "gpu", "source_protocol", "source")
+                  "gaussians_millions", "training_seconds", "peak_vram_gib", "gpu",
+                  "source_protocol", "source")
         write_csv(root / "published_references.csv", (dict(zip(fields, row)) for row in PUBLISHED))
         lines += ["## Published 30k results", "",
                   "Use these as literature context. Exact view, resolution, metric and hardware parity "
@@ -345,7 +359,7 @@ def publish_summary(root, jobs, records, errors, smoke):
                   "| Method | Scenes | PSNR | SSIM | LPIPS Alex | LPIPS VGG | Gaussians (M) | Source |",
                   "|---|---:|---:|---:|---:|---:|---:|---|"]
         lines += [f"| {name} | {n} | {p} | {s} | {a or '—'} | {v or '—'} | {g} | [{note}]({url}) |"
-                  for name, n, p, s, a, v, g, _, note, url in PUBLISHED]
+                  for name, n, p, s, a, v, g, _, _, _, note, url in PUBLISHED]
     (root / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
