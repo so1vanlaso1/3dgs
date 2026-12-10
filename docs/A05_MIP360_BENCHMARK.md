@@ -19,6 +19,36 @@ folders and COLMAP models from the two official Mip-NeRF 360 archives. The first
 launch includes dependency downloads and CUDA compilation. The dataset cache is
 `data/a05_mip360`.
 
+## Two RTX A6000s on Linux
+
+From this checkout on the GPU machine, select both cards for the smoke test.
+
+```sh
+python3.12 scripts/run_a05_mip360.py --gpus 0 1 --smoke
+```
+
+This compiles for the connected devices and verifies CUDA, AbsGrad and LPIPS on
+both cards before running Room and Garden in parallel. The RTX A6000 uses compute
+capability 8.6. Set `CUDA_HOME` to the complete toolkit root if Linux does not
+find the intended `nvcc`. This launcher probes through PyTorch CUDA, so it can
+perform the check even if `nvidia-smi` has an NVML error. Read
+`results/a05_mip360_smoke/preflight-0.log` and `preflight-1.log` if a device
+check fails.
+
+Launch the full queue after the smoke test finishes.
+
+```sh
+python3.12 scripts/run_a05_mip360.py --gpus 0 1
+```
+
+Each GPU trains one scene job at a time and takes the next job as soon as it
+becomes free. Both workers share the dataset and CUDA build caches. The launcher
+splits the CPU threads available to the process between the workers. Use
+`--cpu-workers N` to limit the combined budget if the host is shared. The first
+CUDA build uses up to eight compiler jobs by default and honors `MAX_JOBS`.
+Timings from a two-GPU campaign include shared-host contention. Per-run CSV
+rows record the assigned GPU and CPU thread budget.
+
 ## Queue
 
 The default is **108 A05-Abs runs**. Each of the nine scenes runs at 500k,

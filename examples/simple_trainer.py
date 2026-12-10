@@ -159,6 +159,7 @@ class Config:
     # memory, instead of decoding one image per step (COLMAP data only). Costs
     # the decoded training set in host memory on every rank.
     cache_images: bool = False
+    image_cache_workers: int = 4
     # Zero avoids Windows worker spawning and duplicated dataset state.
     data_workers: int = 4
     # Steps to evaluate the model
@@ -823,7 +824,7 @@ class Runner:
 
         if cfg.cache_images:
             # before the loader starts its workers, which then share the cache
-            self.trainset.preload_images()
+            self.trainset.preload_images(num_workers=cfg.image_cache_workers)
         loader_generator = None
         if cfg.independent_sampling:
             loader_generator = torch.Generator().manual_seed(cfg.seed + 104729)

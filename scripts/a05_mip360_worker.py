@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import importlib.util
 import math
+import os
 from dataclasses import asdict
 from pathlib import Path
 from statistics import mean, median
@@ -49,6 +50,7 @@ def preflight(output):
         LearnedPerceptualImagePatchSimilarity(net_type=backbone, normalize=True).eval()
     write_json(output, {
         "gpu": torch.cuda.get_device_name(0),
+        "gpu_uuid": str(getattr(torch.cuda.get_device_properties(0), "uuid", "") or ""),
         "capability": list(torch.cuda.get_device_capability(0)),
         "gpu_memory_bytes": torch.cuda.get_device_properties(0).total_memory,
         "torch_cuda": torch.version.cuda,
@@ -212,6 +214,7 @@ def run(spec_path, data, output):
         max_steps=steps, eval_steps=spec["eval_steps"], save_steps=[], save_ply=False,
         batch_size=1, packed=True, sh_degree=3, sh_degree_interval=1000,
         ssim_lambda=0.2, cache_images=True, data_workers=0, tb_every=100,
+        image_cache_workers=int(os.environ.get("OMP_NUM_THREADS", "4")),
         strategy=strategy,
     )
     write_json(output / "config.json", asdict(cfg))

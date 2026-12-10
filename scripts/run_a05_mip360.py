@@ -1,16 +1,19 @@
-"""Set up and run the A05-Abs Mip-NeRF 360 benchmark on one NVIDIA GPU."""
+"""Set up and run the A05-Abs Mip-NeRF 360 benchmark on NVIDIA GPUs."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import csv
 import hashlib
 from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
+from queue import Empty, Queue
 import shutil
 from statistics import mean, stdev
 import subprocess
 import sys
+from threading import Event, Lock
 import time
 import venv
 
@@ -111,7 +114,7 @@ def lock(path):
         yield
 
 
-def run_logged(command, env, log):
+def run_logged(command, env, log, stopping=None):
     print(f"  Log: {log}", flush=True)
     with log.open("a", encoding="utf-8") as stream:
         stream.write("\n" + subprocess.list2cmdline([str(arg) for arg in command]) + "\n")
@@ -119,8 +122,14 @@ def run_logged(command, env, log):
         with subprocess.Popen(command, cwd=REPO, env=env, stdout=stream,
                               stderr=subprocess.STDOUT, start_new_session=os.name != "nt") as process:
             try:
-                code = process.wait()
-            except KeyboardInterrupt:
+                while True:
+                    try:
+                        code = process.wait(timeout=1 if stopping else None)
+                        break
+                    except subprocess.TimeoutExpired:
+                        if stopping.is_set():
+                            raise InterruptedError("Campaign interrupted")
+            except (KeyboardInterrupt, InterruptedError):
                 process.terminate()
                 try:
                     process.wait(timeout=10)
@@ -173,17 +182,47 @@ def compiler_environment(env):
         env["DISTUTILS_USE_SDK"] = "1"
 
 
-def configure_python(args, root, source_hash, revision):
+def lane_environments(env, selectors, cpus):
+    per_lane, extra = divmod(cpus, len(selectors))
+    lanes = []
+    for index, selector in enumerate(selectors):
+        lane = env.copy()
+        if selector is not None:
+            lane["CUDA_VISIBLE_DEVICES"] = selector
+        threads = max(1, per_lane + (index < extra))
+        for name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
+            lane[name] = str(threads)
+        lanes.append(lane)
+    return lanes
+
+
+def cuda_architectures(python, lanes, log):
+    probe = ("import torch; "
+             "assert torch.cuda.is_available(), 'The selected NVIDIA GPU is unavailable to CUDA'; "
+             "torch.zeros(1, device='cuda:0'); torch.cuda.synchronize(); "
+             "print('%s.%s' % torch.cuda.get_device_capability(0))")
+    with log.open("a", encoding="utf-8") as stream:
+        architectures = []
+        for lane in lanes:
+            result = subprocess.run([python, "-c", probe], cwd=REPO, env=lane,
+                                    stdout=subprocess.PIPE, stderr=stream, text=True)
+            if result.returncode:
+                raise RuntimeError(f"CUDA probe failed for GPU {lane.get('CUDA_VISIBLE_DEVICES', 'default')}. See {log}")
+            architectures.append(result.stdout.strip().splitlines()[-1])
+    return ";".join(sorted(set(architectures)))
+
+
+def configure_python(args, root, source_hash, revision, selectors, cpus):
     env = os.environ.copy()
-    if args.gpu is not None:
-        env["CUDA_VISIBLE_DEVICES"] = args.gpu
+    env.setdefault("CUDA_DEVICE_ORDER", "PCI_BUS_ID")
     env["PYTHONPATH"] = os.pathsep.join(map(str, (REPO, REPO / "examples", REPO / "scripts")))
     env["PYTHONUNBUFFERED"] = "1"
     env["MPLBACKEND"] = "Agg"
     env.setdefault("NUM_CHANNELS", "3,4")
-    env.setdefault("MAX_JOBS", "2")
+    env.setdefault("MAX_JOBS", str(min(cpus, 8)))
     env.setdefault("TQDM_MININTERVAL", "30")
     env.setdefault("TORCH_HOME", str(REPO / ".cache/torch"))
+    env.setdefault("VERBOSE", "1")
     compiler_environment(env)
     python = Path(sys.executable)
     env["PATH"] = str(python.parent) + os.pathsep + env["PATH"]
@@ -197,37 +236,51 @@ def configure_python(args, root, source_hash, revision):
         with lock(CACHE / "setup.lock"):
             if not python.is_file():
                 venv.EnvBuilder(with_pip=True).create(venv_path)
-            packages = [*TORCH_PACKAGES, *PACKAGES, FUSED_SSIM]
             installed = venv_path / "a05-packages.json"
-            if not installed.exists() or read_json(installed) != packages:
-                pip = [python, "-m", "pip", "install"]
-                log = root / "setup.log"
+            log = root / "setup.log"
+            pip = [python, "-m", "pip", "install"]
+            torch_stamp = venv_path / "a05-torch.json"
+            if not torch_stamp.is_file() or read_json(torch_stamp) != list(TORCH_PACKAGES):
                 run_logged([*pip, "--index-url", "https://download.pytorch.org/whl/cu128",
                             *TORCH_PACKAGES], env, log)
+                write_json(torch_stamp, list(TORCH_PACKAGES))
+            arch = cuda_architectures(python, lane_environments(env, selectors, cpus), log)
+            # Build for the selected cards, even if the login shell exported a different architecture.
+            env["TORCH_CUDA_ARCH_LIST"] = arch
+            packages = {"dependencies": [*PACKAGES, FUSED_SSIM], "cuda_arch": arch}
+            if not installed.exists() or read_json(installed) != packages:
                 run_logged([*pip, *PACKAGES], env, log)
                 ssim_env = env.copy()
+                ssim_env["CUDA_ARCHITECTURES"] = arch.replace(".", "")
                 if os.name == "nt":
                     # Select PyTorch's Windows/CUDA header path for the fused SSIM kernels.
                     ssim_env["NVCC_PREPEND_FLAGS"] = (
                         ssim_env.get("NVCC_PREPEND_FLAGS", "") +
                         " -Xcompiler=/Zc:preprocessor -DWIN32_LEAN_AND_MEAN -D_WIN32=1 -DUSE_CUDA=1"
                     ).strip()
-                run_logged([*pip, "--no-build-isolation", FUSED_SSIM], ssim_env, log)
+                # pip's cached wheel for this source revision may target another GPU.
+                run_logged([*pip, "--no-build-isolation", "--no-cache-dir", "--force-reinstall",
+                            "--no-deps", FUSED_SSIM], ssim_env, log)
                 write_json(installed, packages)
+    else:
+        env["TORCH_CUDA_ARCH_LIST"] = cuda_architectures(
+            python, lane_environments(env, selectors, cpus), root / "setup.log"
+        )
 
     glm = "gsplat/cuda/csrc/third_party/glm"
     if not (REPO / glm / "glm/gtc/type_ptr.hpp").is_file():
         run_logged(["git", "submodule", "update", "--init", "--", glm], env, root / "setup.log")
-    if not args.use_current_python:
-        cache_key = hashlib.sha256((revision + source_hash).encode()).hexdigest()[:16]
-        env.setdefault("TORCH_EXTENSIONS_DIR", str(CACHE / "extensions" / cache_key))
+    cache_key = hashlib.sha256(
+        f"{revision}:{source_hash}:{python}:{env['TORCH_CUDA_ARCH_LIST']}".encode()
+    ).hexdigest()[:16]
+    env.setdefault("TORCH_EXTENSIONS_DIR", str(CACHE / "extensions" / cache_key))
     return python, env
 
 
 def jobs_for(args):
     steps = 7 if args.smoke else 30_000
     eval_steps = [2, 7] if args.smoke else [1000, 3000, 7000, 15000, 30000]
-    scenes = args.scenes or (["room"] if args.smoke else SCENES)
+    scenes = args.scenes or (SCENES[:len(args.gpus or [None])] if args.smoke else SCENES)
     seeds = args.seeds or ([42] if args.smoke else [42, 43, 44])
     caps = args.caps or ([700_000] if args.smoke else CAPS)
     return [
@@ -239,17 +292,17 @@ def jobs_for(args):
     ]
 
 
-def prepare_scene(scene, factor, dataset_root, root, python, env):
+def prepare_scene(scene, factor, dataset_root, root, python, env, stopping):
     data = dataset_root / f"{scene}_factor{factor}"
     manifest = root / "datasets" / f"{scene}.json"
     with lock(dataset_root / f".{scene}_factor{factor}.lock"):
         if not (data / "dataset_manifest.json").is_file():
             run_logged([python, REPO / "scripts/download-room-small.py", "--scene", scene,
                         "--image-factor", str(factor), "--output-dir", data],
-                       env, root / f"dataset-{scene}.log")
+                       env, root / f"dataset-{scene}.log", stopping)
         candidate = manifest.with_suffix(".candidate.json")
         run_logged([python, WORKER, "dataset", candidate, data, scene, str(factor)], env,
-                   root / f"dataset-{scene}.log")
+                   root / f"dataset-{scene}.log", stopping)
         if manifest.is_file() and read_json(manifest) != read_json(candidate):
             raise ValueError(f"Dataset changed since this campaign started. See {candidate}")
         candidate.replace(manifest)
@@ -265,7 +318,7 @@ def validate_artifacts(folder, result):
     )
 
 
-def execute(job, data, root, python, env, data_hash):
+def execute(job, data, root, python, env, data_hash, lane, stopping):
     folder = root / "runs" / job["id"]
     receipt = folder / "completed.json"
     if receipt.is_file():
@@ -282,13 +335,13 @@ def execute(job, data, root, python, env, data_hash):
         folder.rename(folder.with_name(f"{folder.name}.incomplete-{time.time_ns()}"))
     folder.mkdir(parents=True)
     write_json(folder / "job.json", job)
-    print(f"Running {job['id']}", flush=True)
+    print(f"Running {job['id']} on GPU {lane['gpu_selector']}", flush=True)
     start = time.perf_counter()
-    run_logged([python, WORKER, "run", folder / "job.json", data, folder], env, folder / "train.log")
+    run_logged([python, WORKER, "run", folder / "job.json", data, folder], env, folder / "train.log", stopping)
     record = read_json(folder / "result.json")
     if record["spec"] != job or not validate_artifacts(folder, record):
         raise ValueError(f"Run artifact verification failed: {folder}")
-    record.update(dataset_sha256=data_hash, wall_seconds=time.perf_counter() - start)
+    record.update(dataset_sha256=data_hash, wall_seconds=time.perf_counter() - start, **lane)
     write_json(receipt, record)
     return record
 
@@ -306,7 +359,8 @@ def publish_summary(root, jobs, records, errors, smoke):
                          "error": errors.get(job["id"], "")})
         if record:
             for metric in record["metrics"]:
-                rows.append({**identity, **metric, **{
+                rows.append({**identity, **{k: record[k] for k in ("gpu_selector", "cpu_threads")
+                                          if k in record}, **metric, **{
                     key: record[key] for key in MEASUREMENTS if key in record
                 }} if metric["updates"] == job["steps"] else {**identity, **metric})
     final_rows = [row for row in rows if row["updates"] == jobs[0]["steps"]]
@@ -372,6 +426,91 @@ def cap_arg(value):
     return cap
 
 
+def check_lanes(python, selectors, lanes, root):
+    hardware = []
+    for index, (selector, env) in enumerate(zip(selectors, lanes)):
+        candidate = root / f"gpu-{index}.json"
+        # gsplat compiles into a shared cache. Warm it before starting parallel jobs.
+        run_logged([python, WORKER, "preflight", candidate], env, root / f"preflight-{index}.log")
+        result = read_json(candidate)
+        result.update(gpu_selector=selector or "default", cpu_threads=int(env["OMP_NUM_THREADS"]))
+        hardware.append(result)
+        major, minor = result["capability"]
+        print(f"GPU {result['gpu_selector']}: {result['gpu']} (sm_{major}{minor}), "
+              f"{result['cpu_threads']} CPU threads", flush=True)
+    uuids = [lane["gpu_uuid"] for lane in hardware if lane.get("gpu_uuid")]
+    if len(uuids) != len(set(uuids)):
+        raise ValueError("The selectors resolved to the same physical GPU")
+    environment = root / "environment.json"
+    if environment.is_file() and read_json(environment) != hardware:
+        raise ValueError("Hardware or metric environment changed. Use a fresh --out.")
+    write_json(environment, hardware)
+    return hardware
+
+
+def run_queue(root, dataset_root, python, lanes, hardware, jobs, smoke):
+    queue = Queue()
+    for job in jobs:
+        queue.put(job)
+    scene_locks = {job["scene"]: Lock() for job in jobs}
+    results_lock = Lock()
+    stopping = Event()
+    prepared, dataset_errors, records, errors, matched = {}, {}, {}, {}, {}
+    publish_summary(root, jobs, records, errors, smoke)
+
+    def work(env, gpu):
+        while not stopping.is_set():
+            try:
+                job = queue.get_nowait()
+            except Empty:
+                return
+            scene = job["scene"]
+            error = None
+            try:
+                with scene_locks[scene]:
+                    if stopping.is_set():
+                        return
+                    if scene in dataset_errors:
+                        raise ValueError(dataset_errors[scene])
+                    if scene not in prepared:
+                        try:
+                            prepared[scene] = prepare_scene(
+                                scene, job["factor"], dataset_root, root, python, env, stopping
+                            )
+                        except (RuntimeError, OSError, ValueError) as exc:
+                            dataset_errors[scene] = str(exc)
+                            raise
+                    data, data_hash = prepared[scene]
+                lane = {key: gpu[key] for key in ("gpu_selector", "cpu_threads")}
+                record = execute(job, data, root, python, env, data_hash, lane, stopping)
+            except (RuntimeError, OSError, ValueError) as exc:
+                if stopping.is_set():
+                    return
+                error = str(exc)
+            with results_lock:
+                if error is None:
+                    match = (record["initial_sha256"], record["camera_sequence_sha256"])
+                    key = (scene, job["seed"])
+                    if matched.setdefault(key, match) == match:
+                        records[job["id"]] = record
+                    else:
+                        error = f"Initialization or training camera order differs across caps for {key}"
+                if error is not None:
+                    errors[job["id"]] = error
+                    print(f"Failed {job['id']}: {error}", file=sys.stderr, flush=True)
+                publish_summary(root, jobs, records, errors, smoke)
+
+    with ThreadPoolExecutor(max_workers=len(lanes)) as pool:
+        workers = [pool.submit(work, env, gpu) for env, gpu in zip(lanes, hardware)]
+        try:
+            for worker in workers:
+                worker.result()
+        except BaseException:
+            stopping.set()
+            raise
+    return records, errors
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, help="Campaign result directory")
@@ -379,16 +518,28 @@ def main():
     parser.add_argument("--scenes", nargs="+", choices=SCENES)
     parser.add_argument("--caps", nargs="+", type=cap_arg, metavar="CAP")
     parser.add_argument("--seeds", nargs="+", type=int)
-    parser.add_argument("--gpu", help="CUDA_VISIBLE_DEVICES selector. Default is the first visible GPU.")
+    gpu_options = parser.add_mutually_exclusive_group()
+    gpu_options.add_argument("--gpu", help="Run on one CUDA device. Default is the first visible GPU.")
+    gpu_options.add_argument("--gpus", nargs="+", metavar="GPU",
+                             help="Run one independent benchmark job per specified CUDA device")
+    parser.add_argument("--cpu-workers", type=int, help="Total CPU thread budget. Defaults to available CPUs.")
     parser.add_argument("--use-current-python", action="store_true", help="Use an existing CUDA Python environment")
     parser.add_argument("--smoke", action="store_true", help="Seven-update Room integration check")
     parser.add_argument("--plan", action="store_true", help="Print the queue without setup, downloads or training")
     args = parser.parse_args()
+    selectors = args.gpus or [args.gpu]
+    if len(selectors) != len(set(selectors)) or any("," in item for item in selectors if item is not None):
+        parser.error("pass distinct GPU selectors as separate arguments, such as --gpus 0 1")
+    available_cpus = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 1)
+    cpus = args.cpu_workers if args.cpu_workers is not None else available_cpus
+    if cpus < 1:
+        parser.error("--cpu-workers must be positive")
     jobs = jobs_for(args)
     if len(jobs) != len({job["id"] for job in jobs}):
         parser.error("scenes, seeds and caps must be unique")
     if args.plan:
-        print(json.dumps({"runs": len(jobs), "jobs": jobs}, indent=2))
+        print(json.dumps({"runs": len(jobs), "gpu_selectors": selectors, "cpu_workers": cpus,
+                          "jobs": jobs}, indent=2))
         return 0
     root = (args.out or REPO / "results" /
             ("a05_mip360_smoke" if args.smoke else "a05_mip360_30k")).resolve()
@@ -397,47 +548,18 @@ def main():
         revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
         sources = {name: sha256(REPO / name) for name in SOURCES}
         source_hash = hashlib.sha256(json.dumps(sources, sort_keys=True).encode()).hexdigest()
-        protocol = {"revision": revision, "sources": sources, "smoke": args.smoke, "jobs": jobs}
+        protocol = {"revision": revision, "sources": sources, "smoke": args.smoke, "jobs": jobs,
+                    "gpu_selectors": selectors, "cpu_workers": cpus}
         protocol_path = root / "protocol.json"
         if protocol_path.is_file() and read_json(protocol_path) != protocol:
             raise ValueError("This result directory has a different campaign protocol. Choose a fresh --out.")
         write_json(protocol_path, protocol)
-        print(f"Scheduled {len(jobs)} A05-Abs runs. Results: {root}", flush=True)
-        python, env = configure_python(args, root, source_hash, revision)
-        environment = root / "environment.json"
-        candidate = root / "environment.candidate.json"
-        run_logged([python, WORKER, "preflight", candidate], env, root / "preflight.log")
-        if environment.is_file() and read_json(environment) != read_json(candidate):
-            raise ValueError(f"Hardware or metric environment changed. See {candidate}; use a fresh --out.")
-        candidate.replace(environment)
-        prepared = {}
-        records = {}
-        errors = {}
-        dataset_errors = {}
-        matched = {}
-        for job in jobs:
-            scene = job["scene"]
-            try:
-                if scene in dataset_errors:
-                    raise ValueError(dataset_errors[scene])
-                if scene not in prepared:
-                    try:
-                        prepared[scene] = prepare_scene(scene, job["factor"], args.dataset_root.resolve(),
-                                                        root, python, env)
-                    except (RuntimeError, OSError, ValueError) as exc:
-                        dataset_errors[scene] = str(exc)
-                        raise
-                data, data_hash = prepared[scene]
-                record = execute(job, data, root, python, env, data_hash)
-                match = (record["initial_sha256"], record["camera_sequence_sha256"])
-                key = (scene, job["seed"])
-                if matched.setdefault(key, match) != match:
-                    raise ValueError(f"Initialization or training camera order differs across caps for {key}")
-                records[job["id"]] = record
-            except (RuntimeError, OSError, ValueError) as exc:
-                errors[job["id"]] = str(exc)
-                print(f"Failed {job['id']}: {exc}", file=sys.stderr, flush=True)
-            publish_summary(root, jobs, records, errors, args.smoke)
+        print(f"Scheduled {len(jobs)} A05-Abs runs on {len(selectors)} GPU workers. Results: {root}",
+              flush=True)
+        python, env = configure_python(args, root, source_hash, revision, selectors, cpus)
+        lanes = lane_environments(env, selectors, cpus)
+        hardware = check_lanes(python, selectors, lanes, root)
+        records, errors = run_queue(root, args.dataset_root.resolve(), python, lanes, hardware, jobs, args.smoke)
         print(f"Complete: {len(records)}/{len(jobs)}. Read {root / 'summary.md'}", flush=True)
         return int(bool(errors))
 
