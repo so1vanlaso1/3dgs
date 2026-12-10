@@ -91,6 +91,8 @@ class Config:
     # Optional elapsed training-time validation targets on a headless single GPU.
     # Time spent in validation is excluded. Regular final evaluation still saves RGB pairs.
     timed_eval_seconds: List[float] = field(default_factory=list)
+    # Record elapsed training at regular evaluations without scheduling extra renders.
+    measure_training_time: bool = False
     # Disable viewer
     disable_viewer: bool = False
     # Path to the .pt files. If provide, it will skip training and run evaluation only.
@@ -842,7 +844,7 @@ class Runner:
         global_tic = time.time()
         timed_targets = iter(sorted(set(cfg.timed_eval_seconds)))
         next_timed_target = next(timed_targets, None)
-        timed_training = next_timed_target is not None
+        timed_training = cfg.measure_training_time or next_timed_target is not None
         eval_seconds = 0.0
         if timed_training:
             if not cfg.disable_viewer or not cfg.disable_video or world_size != 1 or cfg.compression:

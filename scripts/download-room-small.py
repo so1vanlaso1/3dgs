@@ -3,23 +3,34 @@
 import argparse
 import io
 import json
+import shutil
 import zipfile
 from pathlib import Path
 
 import pycolmap
 import requests
 from PIL import Image
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 URL = "https://storage.googleapis.com/gresearch/refraw360/360_v2.zip"
+EXTRA_URL = "https://storage.googleapis.com/gresearch/refraw360/360_extra_scenes.zip"
 
 
 class RemoteZip(io.RawIOBase):
     def __init__(self, url):
         self.session = requests.Session()
+        self.session.mount("https://", HTTPAdapter(max_retries=Retry(
+            total=4, backoff_factor=1, status_forcelist=(429, 500, 502, 503, 504)
+        )))
         response = self.session.head(url, timeout=60)
         response.raise_for_status()
         self.size = int(response.headers["Content-Length"])
         self.url, self.position, self.regions = url, 0, []
+
+    def close(self):
+        self.session.close()
+        super().close()
 
     def seekable(self):
         return True
@@ -41,6 +52,7 @@ class RemoteZip(io.RawIOBase):
         if len(data) != end - start + 1:
             raise RuntimeError("Incomplete byte range download")
         self.regions.append((start, data))
+        self.regions = self.regions[-2:]
         return data
 
     def read(self, size=-1):
@@ -75,28 +87,35 @@ def main():
     sparse_prefix = f"{scene_prefix}sparse/0/"
     image_prefix = f"{scene_prefix}{image_folder}/"
     source = output / "source"
-    remote = RemoteZip(URL)
-    with zipfile.ZipFile(remote) as archive:
+    source_url = EXTRA_URL if args.scene in ("flowers", "treehill") else URL
+    with RemoteZip(source_url) as remote, zipfile.ZipFile(remote) as archive:
         selected = [entry for entry in archive.infolist() if not entry.is_dir() and
                     (entry.filename.startswith(image_prefix) or entry.filename.startswith(sparse_prefix))]
         compressed_bytes = sum(entry.compress_size for entry in selected)
         print(f"Downloading {len(selected)} files: {compressed_bytes / 1024**2:.2f} MiB instead of {remote.size / 1024**3:.2f} GiB", flush=True)
         for prefix in (image_prefix, sparse_prefix):
-            entries = [entry for entry in selected if entry.filename.startswith(prefix)]
+            entries = sorted((entry for entry in selected if entry.filename.startswith(prefix)),
+                             key=lambda entry: entry.header_offset)
             if not entries:
                 raise ValueError(f"Archive contains no entries for {prefix}")
-            if all((source / entry.filename.removeprefix(scene_prefix)).exists() for entry in entries):
-                print(f"Reusing {prefix}", flush=True)
-                continue
-            start = min(entry.header_offset for entry in entries)
-            end = max(entry.header_offset + 30 + len(entry.filename.encode()) + len(entry.extra) + entry.compress_size + 128 for entry in entries)
-            print(f"Fetching {prefix}: {(end - start) / 1024**2:.2f} MiB", flush=True)
-            remote.fetch(start, end - start)
+            print(f"Preparing {prefix}", flush=True)
             for entry in entries:
                 target = source / entry.filename.removeprefix(scene_prefix)
+                if not target.resolve().is_relative_to(source.resolve()):
+                    raise ValueError(f"Unsafe archive path: {entry.filename}")
+                if target.is_file() and target.stat().st_size == entry.file_size:
+                    continue
                 target.parent.mkdir(parents=True, exist_ok=True)
-                # ZipFile checks the decompressed data against the archive CRC.
-                target.write_bytes(archive.read(entry))
+                # Cache adjacent members from the same range. ZipFile verifies CRC on extraction.
+                offset = entry.header_offset
+                end = min(remote.size, offset + entry.compress_size + 65536)
+                if not any(start <= offset and start + len(data) >= end
+                           for start, data in remote.regions):
+                    remote.fetch(offset, max(8 * 1024**2, end - offset))
+                temporary = target.with_suffix(target.suffix + ".part")
+                with archive.open(entry) as member, temporary.open("wb") as stream:
+                    shutil.copyfileobj(member, stream)
+                temporary.replace(target)
 
     reconstruction = pycolmap.Reconstruction(str(source / "sparse/0"))
     image_dir = output / "images"
@@ -109,7 +128,10 @@ def main():
             dimensions[image.camera_id] = pixels.size
         target = image_dir / image_path.name
         if not target.exists():
-            target.hardlink_to(image_path)
+            try:
+                target.hardlink_to(image_path)
+            except OSError:
+                shutil.copy2(image_path, target)
         image.name = image_path.name
     for camera_id, (width, height) in dimensions.items():
         reconstruction.cameras[camera_id].rescale(width, height)
@@ -117,13 +139,15 @@ def main():
     sparse.mkdir(parents=True, exist_ok=True)
     reconstruction.write(str(sparse))
     manifest = {
-        "source_url": URL, "scene": args.scene, "source_image_factor": args.image_factor,
+        "source_url": source_url, "scene": args.scene, "source_image_factor": args.image_factor,
         "images": reconstruction.num_reg_images(), "points": reconstruction.num_points3D(),
         "image_dimensions": dimensions, "compressed_dataset_bytes": compressed_bytes,
         "archive_bytes": remote.size,
         "preparation": f"Official {image_folder}; camera intrinsics rescaled to actual dimensions; all poses and points preserved. Use data_factor=1.",
     }
-    (output / "dataset_manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    temporary = manifest_path.with_suffix(".json.part")
+    temporary.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    temporary.replace(manifest_path)
     print(json.dumps(manifest, indent=2), flush=True)
 
 
