@@ -1,9 +1,11 @@
-"""Matched A0 and Uniform training, then frozen Peak conversion on the other eight scenes."""
+"""Matched A0 and Uniform training on two GPUs, then frozen Peak conversion."""
 
 import argparse
 import math
 import os
 import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from statistics import mean
 from tempfile import TemporaryDirectory
@@ -349,33 +351,64 @@ def score(root, scene):
 
 
 def campaign(root, scenes, run):
+    if run:
+        gpu_ids = visible_gpu_ids()
+        if len(gpu_ids) < 2:
+            raise RuntimeError(
+                f"Two CUDA GPUs are required for this run; found {len(gpu_ids)}. "
+                "Check `nvidia-smi` and CUDA_VISIBLE_DEVICES."
+            )
+        stop = threading.Event()
+        jobs = [(scene, arm) for scene in scenes for arm in ARMS]
+        jobs_lock = threading.Lock()
+        cpu_total = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 1)
+        cpu_split = [max(1, (cpu_total + 1) // 2), max(1, cpu_total // 2)]
+        # Each lane owns one GPU. A failed lane stops the other subprocess cleanly.
+        def lane(gpu_id, cpu_threads):
+            env = os.environ.copy()
+            env["CUDA_VISIBLE_DEVICES"] = gpu_id
+            for key in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS",
+                        "NUMEXPR_NUM_THREADS", "VECLIB_MAXIMUM_THREADS", "MAX_JOBS"):
+                env[key] = str(cpu_threads)
+            try:
+                while not stop.is_set():
+                    with jobs_lock:
+                        if not jobs:
+                            return
+                        scene, arm = jobs.pop(0)
+                    folder = root / scene / arm
+                    if (folder / "completed.json").exists():
+                        print(f"Found {scene} {arm}", flush=True)
+                        continue
+                    if folder.exists() and not (folder / "trained.json").exists():
+                        folder.rename(folder.with_name(f"{arm}_partial_{uuid4().hex[:8]}"))
+                    print(f"Starting {scene} {arm} on GPU {gpu_id} with {cpu_threads} CPU threads", flush=True)
+                    run_logged(
+                        [sys.executable, "-u", str(Path(__file__).resolve()), str(root),
+                         "--run", "--worker", scene, arm],
+                        env,
+                        root / f"{scene}_{arm}.log",
+                        stopping=stop,
+                    )
+            except BaseException:
+                stop.set()
+                raise
+
+        try:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                futures = [pool.submit(lane, gpu_ids[i], cpu_split[i]) for i in range(2)]
+                for future in futures:
+                    future.result()
+        except BaseException:
+            stop.set()
+            raise
+
     summary = {}
     table = []
     for scene in scenes:
         for arm in ARMS:
-            folder = root / scene / arm
-            if (folder / "completed.json").exists():
-                print("Found", scene, arm, flush=True)
-                continue
-            if not run:
-                raise ValueError(f"Missing {folder}")
-            if folder.exists() and not (folder / "trained.json").exists():
-                folder.rename(folder.with_name(f"{arm}_partial_{uuid4().hex[:8]}"))
-            print("Starting", scene, arm, flush=True)
-            run_logged(
-                [
-                    sys.executable,
-                    "-u",
-                    str(Path(__file__).resolve()),
-                    str(root),
-                    "--run",
-                    "--worker",
-                    scene,
-                    arm,
-                ],
-                os.environ.copy(),
-                root / f"{scene}_{arm}.log",
-            )
+            if not (root / scene / arm / "completed.json").exists():
+                raise ValueError(f"Missing completed worker {root / scene / arm}")
         rec = score(root, scene)
         summary[scene] = rec
         for arm, rows in rec["metrics"].items():
@@ -407,6 +440,18 @@ def campaign(root, scenes, run):
             len(summary),
             "passed",
         )
+
+
+def visible_gpu_ids():
+    """Return the original CUDA visibility tokens for the first two usable GPUs."""
+    import torch
+
+    count = torch.cuda.device_count()
+    configured = os.environ.get("CUDA_VISIBLE_DEVICES")
+    if configured is None:
+        return [str(i) for i in range(count)]
+    tokens = [token.strip() for token in configured.split(",") if token.strip()]
+    return tokens[:count]
 
 
 def main():
