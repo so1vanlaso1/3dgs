@@ -368,8 +368,15 @@ def worker_types():
 def plan(scenes):
     protocol_path = A06_ARCHIVE / "protocol.json"
     archive = read_json(protocol_path)
+    canonical_path = Path(__file__).with_name("a06_source_hashes_lf.json")
+    canonical_sources = read_json(canonical_path)
+    if set(canonical_sources) != set(archive["sources"]):
+        raise RuntimeError("Cross-platform A06 source manifest does not match the archive")
     for name, digest in archive["sources"].items():
-        if sha256(REPO / name) != digest:
+        path = REPO / name
+        raw_match = sha256(path) == digest
+        normalized = hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+        if not raw_match and normalized != canonical_sources[name]:
             raise RuntimeError(f"Archived A06 source differs at {name}")
     jobs = {}
     for scene in scenes:

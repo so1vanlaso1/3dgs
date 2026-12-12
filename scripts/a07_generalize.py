@@ -46,6 +46,7 @@ def plan():
     base = stage.plan(OTHER)
     files = [
         Path(__file__),
+        REPO / "scripts" / "a06_source_hashes_lf.json",
         *(
             REPO / "scripts" / name
             for name in (
