@@ -1,6 +1,6 @@
 # Reproduce the specialized project results
 
-The editable LaTeX entry point is [final_report.tex](final_report.tex). The pre-revision manuscript is documented in [report_draft.md](report_draft.md). Run the commands below from the repository root.
+The editable LaTeX entry point is [final_report.tex](final_report.tex). Its cover, running header and footer follow the [original LaTeX template](../samplereport.tex). The pre-revision manuscript is documented in [report_draft.md](report_draft.md). Run the commands below from the repository root.
 
 ## Environment and inputs
 
@@ -123,4 +123,4 @@ The outdoor evaluation and Room seed replications use the system CUDA/Python env
 
 The follow-up uses the 700,000 ceiling and the selected absolute-gradient policy as fixed in the report. The archived summary includes all completed paired runs and camera/target hashes. The evidence index at the supplement root maps the report's evidence IDs to bundled files.
 
-Generated evidence tables and figures in this folder correspond to the verified project runs dated 19 and 20 November 2026. See the [experiment log](../../docs/EXPERIMENT_LOG.md) for archive locations, checks and measured limitations.
+The LaTeX build uses XeTeX through Tectonic and requires Times New Roman. The primary tables and figures correspond to the verified project runs of 19 and 20 November 2026. Evidence entries E13–E15 identify the later refinement, sparse-view and local-detail studies. See the [experiment log](../../docs/EXPERIMENT_LOG.md) for archive locations, checks and measured limitations.

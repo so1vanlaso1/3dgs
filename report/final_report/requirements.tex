@@ -1,0 +1,45 @@
+\clearpage
+\subsection{Technical requirements and acceptance criteria}\label{sec:requirements}
+The registered project connects an improvement to 3D Gaussian Splatting with polygon extraction for reconstruction and 3D object design. The objective is to build that workflow and measure which properties survive each transformation. Its expected outputs are a fitted Gaussian model, matched held-out renderings, a polygon mesh, one saved design edit and the associated provenance.
+
+\begin{center}\begin{minipage}{\linewidth}
+\small
+\begin{tabularx}{\linewidth}{@{}p{.19\linewidth}YY@{}}
+\toprule
+\textbf{Requirement} & \textbf{Acceptance check} & \textbf{Evidence in this report}\\
+\midrule
+Usable calibrated input & Record source frame IDs, poses, intrinsics and fitting/evaluation membership. Both arms read the same prepared data. & Four public indoor pairs, Garden and the local matte segment. See Section~\ref{sec:acquisition}.\\
+Controlled Gaussian fitting & Start from matched tensors, preserve the fitting order, and record the configuration and final checkpoint. & Main paired benchmark and controlled Room replays. See Section~\ref{sec:control-protocol}.\\
+Resource-aware allocation & Record the live count and budget at each event. Compare image quality and realized resource use at equal updates. & Room threshold and cap sweeps and matched RGB and resource tables.\\
+Recover polygon surfaces & Fuse the same fitting views at shared per-scene settings. Export finite geometry and measure the extent of open or fragmented surfaces. & Ten primary meshes and a fixed-checkpoint TSDF sensitivity study.\\
+Demonstrate a local design edit & Select a connected patch, save a displacement in Blender and verify the geometry in a fresh process. & Ten matched raw-mesh edits and the cleaned public Room tabletop demonstration.\\
+Check observed depth consistency & Compare camera-axis depth on common valid support and report coverage separately. & Three same-device matte holdouts. Independent metric accuracy requires surveyed reference geometry.\\
+Enable reproduction & Archive data identities and hashes, settings, code, measured results and a saved design asset. & Public Room replay and report evidence register.\\
+\bottomrule
+\end{tabularx}\par
+\captionof{table}[Technical requirements and acceptance checks]{Technical requirements, their acceptance checks and associated project evidence.}\label{tab:requirements}
+\end{minipage}\end{center}
+
+The geometry and editing checks are separate because editing depends on the local connectivity and coverage of the selected patch. A fragment can be directly edited even if the rest of the surface remains open. Conversely, a single connected component can contain incorrectly joined surfaces. Coverage, depth discrepancy and topology all remain part of the engineering assessment.
+
+\clearpage
+\subsection{System boundary and expected deliverables}
+The public photograph route uses a supplied structure-from-motion (SfM) model. Its evidence is conditional on that model and concerns the Gaussian and surface stages. The ordinary-video route must first identify enough consistent camera poses for training, while the local RGB-D route must also associate color and depth and keep units and camera conventions consistent. These routes can share the training and mesh interface after preparation. Each produces an explicit image list and one camera model per accepted view.
+
+\begin{center}\begin{minipage}{\linewidth}
+\small
+\begin{tabularx}{\linewidth}{@{}p{.20\linewidth}YY@{}}
+\toprule
+\textbf{Stage} & \textbf{Input and output} & \textbf{Boundary condition}\\
+\midrule
+Prepare & Images, calibration and approved poses produce split lists and an initialized point cloud. & Inadequate camera registration or alignment limits the supported region.\\
+Optimize & Prepared inputs produce a Gaussian checkpoint and a per-event count history. & The count budget constrains live primitives. Timings and memory receive their own measurements.\\
+Extract & The final checkpoint and fitting cameras produce rendered depths and a raw triangle mesh. & The bounded crop, valid depth mask and selected views restrict surface coverage.\\
+Edit & The extracted mesh produces a separate cleaned or modified asset. & Coordinates inherit the training normalization. Physical size requires a scale reference.\\
+Evaluate & Held-out RGB, sensor-depth masks and asset readback produce comparison records. & Each score retains its source images, units and validity conditions.\\
+\bottomrule
+\end{tabularx}\par
+\captionof{table}[Stage outputs and supported conditions]{Stage outputs and conditions that delimit the project's deliverables.}\label{tab:boundaries}
+\end{minipage}\end{center}
+
+The workflow targets static scenes. A moving person, reflective exhibit or narrow repeated structure can violate the assumptions used by matching or depth fusion. The full museum route therefore serves as a diagnostic of where the acquisition and alignment pipeline loses support. The reported museum geometry comparison uses the independently screened local matte segment and the stated common-support masks. The project demonstrates a polygon workflow on recorded data and establishes a concrete path for scale validation with surveyed reference geometry.

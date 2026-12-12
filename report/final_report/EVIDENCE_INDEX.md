@@ -28,6 +28,12 @@ The public Room workflow starts from the official benchmark download. The source
 
 **E12. Frozen Garden and Room follow-up** — [Runner](scripts/final_report_followup.py) · [Original protocol](results/final_report_followup_20261120/protocol.initial.json) · [Verified protocol](results/final_report_followup_20261120/protocol.json) · [Garden input manifest](data/garden_factor4/dataset_manifest.json) · [Paired check summaries](report/final_report/evidence/followup.json) · [Garden per-view PSNR](results/final_report_followup_20261120/garden_per_view.json).
 
+**E13. Refinement timing and recovery** — [Matched-time protocol](results/a05_matched_time_20261129/protocol.json) · [Matched-time summary](results/a05_matched_time_20261129/summary.json) · [Recovery report](results/a05_refinement_recovery_20261129/report.md) · [Operation and tile outcomes](results/a05_refinement_recovery_20261129/d1_d2.json) · [Branch outcomes](results/a05_refinement_recovery_20261129/d3/summary.json) · [Recovery audit](results/a05_refinement_recovery_20261129/audit.json).
+
+**E14. Sparse-view pilots** — [DL3DV timing](results/dl3dv_local_speed_20261207/timing.json) · [DL3DV scene metrics](results/dl3dv_local_speed_20261207/0a1b7c20a92c43c6b8954b1ac909fb2f0fa8b2997b80604bc8bbec80a1cb2da3/summary.json) · [Recorded-pose timing](results/newscan_rgb_recorded_pose_speed_20261207/timing.json) · [Recorded-pose metrics](results/newscan_rgb_recorded_pose_speed_20261207/summary.json) · [Scoring parity fixture](results/dl3dv_stock_smoke_20261207/scoring_parity/summary.json).
+
+**E15. Local-detail development batch** — [Study results](docs/STAGE5_DEVELOPMENT_RESULTS_20261206.md) · [Registered decision](results/split_or_rescan/stage5_development_first_correction_20261206/batch_decision.json).
+
 **Presentation figures** — [Room quality and size](report/final_report/figures/slides/room_cap_tradeoff.png) · [Room learning curves](report/final_report/figures/slides/room_progress.png) · [Room seeds and outdoor evaluation](report/final_report/figures/slides/paired_followup.png) · [Main benchmark](report/final_report/figures/count_psnr.png) · [Split and gradient development plot](report/final_report/figures/ablation.png) · [Topology changes](report/final_report/figures/topology.png).
 
 Verify the extracted files from the archive root in PowerShell:

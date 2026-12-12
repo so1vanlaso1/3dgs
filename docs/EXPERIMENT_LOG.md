@@ -5601,3 +5601,844 @@ Reviewed the reported repeat builds. The fork had a logged include-path change, 
 Checked the local Windows fork cache. `.cache/torch_extensions/gsplat_cuda/gsplat_cuda.pyd` exists, and the local launcher selects that cache and CUDA architecture 7.5. No rebuild was started. An official Windows checkout needs a compatible Windows extension independently of the Calypso Linux build.
 
 The Calypso retry reported a successful CUDA build, loaded the official gsplat package, and stopped before training when `simple_trainer.py` could not import `tyro`. Checked the upstream trainer imports and example requirements. Provided an install command for the trainer's Python dependencies with constraints for the installed Torch and TorchVision versions, followed by an import verification using the stock cache. The package install and smoke test were not run remotely. [Upstream requirements](https://github.com/nerfstudio-project/gsplat/blob/512d366b67073d77ca099ede742683c165dfc23b/examples/requirements.txt)
+
+### 2026-12-10 - Finalized the HK261 CO4029 report and defense presentation
+
+Applied the faculty's English Specialized Project cover and report sequence. The twelve-point Times New Roman body uses A4, a 3 cm left margin and 2 cm top, right and bottom margins. The updated visible council roster (`Tonghop_chitiet_update`, row 41) identifies `HK261-DAGD1-578`, student 2352696 and `Hội đồng 18CC Đồ án chuyên ngành`. The report includes the registered Vietnamese title and an English translation. The updated sheet's numeric date conflicts with the older worksheet's January date string. The cover uses January 2027 and the exact defense slot requires confirmation. Supervisor approval and portal submission are pending. The notice gives the PDF deadline as 09:00 on 21 December 2026. [Faculty report guide](https://drive.google.com/file/d/1qIzLMIjtQZsADq0B3F5_7equo6KUctRt/view) · [English cover](https://drive.google.com/file/d/1EXPcG1Xi29VYUosJFjONsQoQmWZuUbxC/view) · [Council roster](https://drive.google.com/file/d/1jnm42pkrWx9PZun2w7R4L1AhiJT32cOz/view) · [Stage 1 rubric](https://drive.google.com/file/d/18SvR2cUMGOg_kSmRLvMGMJZQLVI1AEzE/view)
+
+Expanded the stated objectives and requirements, paired evaluation and provenance, comparison of documented alternatives and eight-week next-phase plan. Integrated the Bonsai and Garden matched-time results (+1.023 and +0.579 dB), fixed-state recovery (5/8 full-frame and 1/8 split-exposed checks caught up by update +99), December single-scene DL3DV smoke result (29.703 dB over 39 views at 2,000 updates), common scoring parity and the bounded local-detail finding. Existing experiment records support the update. The stock-training comparison and independently surveyed geometry remain future work. [Editable source](../report/final_report/final_report.tex) · [Evidence register](../report/final_report/EVIDENCE_INDEX.md)
+
+Built via `tectonic -X compile --keep-logs --keep-intermediates --outdir ../../results/final_report_hk261_20261210 final_report.tex` from `report/final_report`. Rendered all 64 A4 pages, checked 20 figure and 34 table captions below their visuals, verified 283 internal destinations, and confirmed 52 body pages and 61 PDF pages before Appendix A. The build has no overfull boxes or unresolved citations. The submission PDF matches the canonical report byte for byte (SHA-256 `c335e0e7a3dc604b070060ab4ec7a357761f90ac4aa9d7992961bdec7c2c5e3f`). The local PowerPoint has 11 slides and 13:20 of planned speaker notes. Rendered all slides and passed package, layout and re-import validation. The refreshed supplement verified all 901 file digests, preserves 26 historical results by digest from the old ZIP and includes the new report and recent result receipts. Rebuilding from the extracted LaTeX sources reproduced the page dimensions and extracted text of all 64 pages. [Submission PDF](../results/final_report_hk261_20261210/deliverables/HK261-DAGD1-578_2352696.pdf) · [Defense deck](../report/final_report/HK261-DAGD1-578_2352696_Defense.pptx) · [PDF audit](../results/final_report_hk261_20261210/report_audit.json)
+
+### 2026-12-10 - Restored the original LaTeX template for HK261-DAGD1-578
+
+After the student corrected the template choice, restored the ruled title block, metadata table, logo header, page-count footer, and contents styling from `report/samplereport.tex`. Preserved the registered project fields, the December evaluation, and the faculty's A4 format, body font, margins and required report sections. Adjusted two breaks to keep a literature subsection together and place the cap-tradeoff figure with its interpretation.
+
+Recompiled and rendered all 64 pages. Verified the original running header and page-count footer on all 63 pages after the cover, 52 pages of core body, 61 pages before Appendix A, 20 figure captions, 34 table captions and 283 internal links. Replaced the canonical and upload PDFs with the corrected build (SHA-256 `9fb26a7cd364f56fe336ad128ac0fa1a0fae00b57e80f89ac2fd5530b0d78658`). The December content and defense findings still apply. [Original template](../report/samplereport.tex) · [Submission PDF](../results/final_report_hk261_20261210/deliverables/HK261-DAGD1-578_2352696.pdf) · [Verification](../results/final_report_original_template_20261210/report_audit.json)
+
+Refreshed the supplement with the original template and corrected source. All 902 digests passed, including 26 prior result files. The extracted LaTeX reproduced the page dimensions and extracted text of all 64 pages. The same corrected PDF is in the archive and both report locations. [Supplement](../report/final_report/final_report_supplement.zip)
+
+### 2026-12-10 - Reviewed the proposed A05-Abs Mip-NeRF 360 benchmark
+
+The benchmark question is whether A05-Abs preserves held-out rendering quality with fewer Gaussians at 30,000 updates. Recommend first running a seed-42 Room and Garden development pilot with paired B00 (the project gsplat DefaultStrategy baseline) and A05-Abs at the historical 700k cap. Use fitting-only diagnostics or a reserved development split for schedule or cap decisions. The separate 30k configuration should preserve AbsGrad, threshold 0.0008, Long-Axis Split with clone replacement, offset 0.45 and child opacity multiplier 0.6, and the existing ranking weights, scoring cadence and quadratic cap. Set refinement start and cutoff explicitly at 500 and 15,000 for the proposed pilot. The research campaign helper uses 6,000 at 7k and otherwise sets the cutoff to max steps minus 10, which would produce 29,990 at 30k. The trainer also derives its position learning-rate schedule from max steps. The pilot must check these settings, peak memory, and realized growth before freezing the run. [Campaign launcher](../scripts/research_campaign.py) · [Trainer](../examples/simple_trainer.py) · [Budget strategy](../gsplat/strategy/budget.py).
+
+Use the official nine Mip-NeRF 360 scenes, with images_2 indoors and images_4 outdoors, official COLMAP poses and SfM points, and the canonical every-eighth held-out filename list. The workspace already has prepared Room and Garden directories and the local GTX 1660 SUPER reports 6,144 MiB. Verify camera and split manifests, image dimensions and decoded target hashes before runs. B00 and A05-Abs should share initialized state, fitting-camera sequence, rendering conditions and evaluator within each scene and seed. A fixed configuration gives 18 primary runs at one seed and 54 at three paired seeds. Add one binding compact cap for 27 or 81 runs only if drawing a quality-versus-size curve. Use seeds 43 and 44 to check repeatability of the primary pair. Hold the public test images out of configuration selection and report per-scene values and equal-scene indoor, outdoor and overall summaries. Report PSNR, SSIM, Alex and VGG LPIPS as distinct metrics, final and peak Gaussian counts, training time and peak GPU memory with scope and device, and inference artifact size and fixed-resolution FPS. Retain checkpoint and growth traces, including eligible parents versus available slots and realized splits and prunes. Use measured pilot timings for the queue estimate, separating optimization time from startup, evaluation and export.
+
+The archived single-seed 7k Room run shows that the 700k and 1M ceilings never forced selection, while 400k forced selection at 33 of 54 events. The 700k A05-Abs arm ended at 452,409 Gaussians in 358.62 training seconds and 421.88 process wall seconds. Actual 30k cap binding, resource usage and completion time remain unmeasured. A capped versus uncapped contrast measures the effect of the overall capacity policy. To isolate candidate ranking, compare full scoring against gradient-only scoring under the same demonstrably binding cap, and report achieved counts. Larger and uncapped arms can be deferred unless the pilot shows they answer a distinct question and fit the chosen hardware. [Room study evidence](../report/final_report/evidence/room_study.json).
+
+FastGS and FastGS-Big are relevant 30k references and their released evaluator uses VGG LPIPS. The public scripts request the images directory and rely on automatic resizing, so a match to the proposed input folders must be verified. Counting Contributions reports 30k Mip-NeRF 360 results with VGG LPIPS on a StopThePop-based trainer. HiGS reports all nine scenes in its 30k reconstruction experiment, using Alex LPIPS. Its distinct renderer-throughput experiment covers seven scenes and uses 1080p and 4K; use the reconstruction table for quality context. PennyGS evaluates seven Mip-NeRF 360 scenes at full resolution, with Alex LPIPS. Published quality comparisons require matching views, pixel dimensions and metric implementation. Published timing, FPS and memory are source-specific context, with no local speedup implied. [FastGS paper](https://openaccess.thecvf.com/content/CVPR2026/papers/Ren_FastGS_Training_3D_Gaussian_Splatting_in_100_Seconds_CVPR_2026_paper.pdf) · [FastGS code](https://github.com/fastgs/FastGS) · [Counting Contributions](https://arxiv.org/html/2610.27108v1) · [HiGS training paper](https://arxiv.org/html/2611.31918v1#S5) · [PennyGS](https://arxiv.org/html/2611.27525v1).
+
+Status is protocol review. No benchmark training was launched and no new scores were measured.
+
+### 2026-12-10 - Added the one-command A05-Abs Mip-NeRF 360 benchmark
+
+Added a clone-and-run launcher that creates a pinned CUDA PyTorch environment, installs benchmark dependencies, initializes GLM, checks AbsGrad and both LPIPS models, and obtains the selected official images and COLMAP files. Default queue is 108 A05-Abs jobs covering nine scenes, caps of 500k, 1M, 2M and uncapped, and seeds 42, 43 and 44. B00 is excluded at the user's request. Smaller jobs and a seven-update smoke mode are selectable. Each 30k run starts from SfM, evaluates at 1k, 3k, 7k, 15k and 30k, and explicitly stops refinement at 15k. It records per-view quality and target identities, optimization and wall time, allocated and reserved GPU peaks, synchronized 1080p FPS, Gaussian counts, loss samples, binding events, splits, pruning, final checkpoint and PLY. Results include per-scene and equal-scene group summaries, seed dispersion and a source-attributed published reference table. The launcher verifies data and completed artifacts, preserves failed attempts, and restarts incomplete runs from SfM while reusing completed jobs. [Launcher](../scripts/run_a05_mip360.py) · [Worker](../scripts/a05_mip360_worker.py) · [Reproduction guide](A05_MIP360_BENCHMARK.md).
+
+Verified the selectors for all nine scenes against both official ZIP indexes. Downloaded and prepared all 141 Treehill factor-four images and its 52,363 COLMAP points using only the archive ranges required. Room and Garden each completed the seven-update workflow on GTX 1660 SUPER. Verified both LPIPS metrics and held-out RGB hashes at two milestones, 39 and 24 final render pairs, final PLY vertex counts of 115,380 and 169,964, measured FPS, and the completed result receipts. CPU checks passed for the 108-job queue, exclusive campaign lock, scoped aggregation and published reference export. These are smoke results. The 30k matrix has not been run. [Room and Garden validation](../results/a05_mip360_validation_v3_20261210/summary.md).
+
+Reran the same Room and Garden smoke command. Both verified completion receipts were reused after hashing the final checkpoints and PLY files, and the summary remained 2/2 complete.
+
+A fresh clone of the published branch produced the expected 108-job plan, and its pinned GLM submodule initialized successfully. A simulated interruption preserved the partial run directory and left the retry incomplete after an injected failure. Verified the uncapped Treehill smoke over 18 held-out views, with 61,619 final Gaussians and two recorded growth events. Added published training time and VRAM fields where supported by the cited benchmark tables. [Uncapped Treehill validation](../results/a05_mip360_uncapped_validation_20261210/summary.md).
+
+The fresh managed Python environment installed CUDA PyTorch, the benchmark dependencies, and fused SSIM. The Windows compile initially reached PyTorch's ambiguous std branch. The launcher now activates the MSVC SDK and selects the Windows CUDA header path for fused SSIM, and the wheel built successfully. The managed environment passed AbsGrad preflight and the capped Treehill GPU smoke using a copy of the existing gsplat binary. A full cold gsplat CUDA build was interrupted after verifying compiler progress. [Windows setup](../results/a05_mip360_managed_validation_v4_20261210/setup.log) · [Managed Treehill result](../results/a05_mip360_managed_validation_v4_20261210/managed-treehill/result.json) · [PyTorch compiler discussion](https://github.com/pytorch/pytorch/issues/148317).
+
+### 2026-12-10 - Added GPU selection and parallel A6000 benchmark execution
+
+The launcher accepts `--gpu 0` or `--gpu 1` for one card and `--gpus 0 1` for both. Each selected GPU receives an independent training process and takes the next queued scene when free. The two workers share prepared scenes, initialize the CUDA extension before parallel work, and split the available CPU thread budget. Per-run receipts record GPU assignment and CPU threads. The two-GPU smoke selects Room and Garden. The 108-job A05-Abs benchmark protocol is preserved. CUDA architecture detection uses an actual PyTorch allocation on each selected device and supplies the resulting build targets to gsplat and fused SSIM. [Launcher](../scripts/run_a05_mip360.py) · [Linux commands](A05_MIP360_BENCHMARK.md).
+
+Recovered the prior A6000 run's manifest showing two RTX A6000s on Linux, CUDA 12.8 at /usr/local/cuda-12.8, and PyTorch 2.9.1+cu128. CUDA 12.8 compiled a test kernel for sm_86. A simulated dual-worker test checked overlap, dispatch to the next available worker, single preparation per scene and combined per-GPU receipts. Verified that an unavailable device fails before compilation or a dataset download. The updated single-GPU path completed the seven-update Room smoke with explicit GPU 0. The two A6000s were not available for live verification in this chat. [Archived A6000 manifest](../results/stage2_bonsai_pilot_20261128T171206Z.zip) · [Room smoke](../results/a05_mip360_dual_single_gpu_regression_20261210/summary.md) · [NVIDIA compute capabilities](https://developer.nvidia.com/cuda-gpus).
+
+### 2026-12-11 - Verified benchmark cache reuse on Windows
+
+The launcher's managed mode creates a checkout-specific Python environment. The prior A6000 Stage 2 artifact records PyTorch 2.9.1+cu128 and official Bonsai factor-four inputs. The 30k benchmark requires factor two for Bonsai and the other indoor scenes. On Windows, verified the existing `.venv` with PyTorch 2.9.1+cu128 and the GTX 1660 SUPER with 6,144 MiB. With `--use-current-python --dataset-root .\data --gpu 0` and `TORCH_EXTENSIONS_DIR` set to `.cache\torch_extensions`, CUDA preflight reused the compiled extension, audited all 311 cached Room images, and reused the completed seven-update receipt. Both LPIPS weight files were present locally. The one-job 30,000-update Room plan at 500,000 Gaussians and seed 42 passed plan validation. No new training or peak-memory measurement was made. [Verified Room smoke](../results/a05_mip360_dual_single_gpu_regression_20261210/summary.md).
+
+Verified the comparison command queues all nine official scenes at 30,000 updates with one 500,000-cap run per scene at seed 42. Linked `data/treehill_factor4` to the existing prepared Treehill cache under `data/a05_mip360` using a Windows directory junction. Six scene caches are available in the selected dataset root. Bicycle, Flowers and Stump require preparation. The launcher plan was checked without starting training.
+
+### 2026-12-11 - Checked published 3DGS comparators for the nine-scene benchmark
+
+Original Inria 3DGS-30K is the canonical reference, and AbsGS-0008 is the closest densification comparator because it shares the absolute-gradient threshold and the 30k training and 15k refinement schedule. Its published configuration has its own split and clone rules. FastGS and Mini-Splatting are useful references for compact reconstructions, with reported averages of 0.40M and 0.53M Gaussians in FastGS Table 1. Compare those actual counts with the A05-Abs final counts. The current FastGS evaluation script explicitly selects the same image folders, and its loader holds out every eighth sorted camera. It can apply an automatic width limit. All four cached indoor folders used here have widths below that limit. This corrects the earlier note about FastGS selecting the full-size image folder. [Original 3DGS Table 1](https://repo-sam.inria.fr/fungraph/3d-gaussian-splatting/3d_gaussian_splatting_low.pdf#page=8) · [AbsGS Table 1](https://openreview.net/pdf?id=tuch82hlmx#page=5) · [FastGS Table 1](https://openaccess.thecvf.com/content/CVPR2026/papers/Ren_FastGS_Training_3D_Gaussian_Splatting_in_100_Seconds_CVPR_2026_paper.pdf#page=6) · [FastGS evaluation script](https://github.com/fastgs/FastGS/blob/main/full_eval.py).
+
+A05-Abs scores float renders through TorchMetrics, including VGG LPIPS with `normalize=True`. The released Inria, AbsGS and FastGS evaluators load PNG renders and use the Graphdeco-style VGG LPIPS code, whose input normalization differs. A matched quality comparison requires verifying held-out view and target identities and scoring both sets of renders through a shared evaluator. Treat the published rows as references, and use matched hardware for timing and FPS. This review did not launch training or rescore any renders. [A05 evaluator](../scripts/a05_mip360_worker.py) · [Graphdeco scorer](https://github.com/graphdeco-inria/gaussian-splatting/blob/main/metrics.py) · [Graphdeco LPIPS preprocessing](https://github.com/graphdeco-inria/gaussian-splatting/blob/main/lpipsPyTorch/modules/networks.py).
+
+### 2026-12-11 - Verified the interrupted nine-scene campaign can resume
+
+The saved local campaign uses a 1,000,000 cap, seed 42, GPU 0 and six CPU workers for nine 30,000-update jobs. The checkout and source fingerprints match the campaign. The launcher verified the seven completed receipts, including dataset manifest hashes, final checkpoint and PLY hashes, and required metric artifacts. Stump stopped near update 22,858 without a checkpoint and Treehill had yet to start. Both prepared datasets are available. The restart plan matches the saved protocol. Running it against the same output directory reuses completed runs and restarts Stump and Treehill from SfM. No training was launched during this check. [Campaign status](../results/a05_mip360_local_all9_30k/status.csv) · [Saved protocol](../results/a05_mip360_local_all9_30k/protocol.json).
+
+### 2026-12-11 - Audited and compared the completed nine-scene A05-Abs benchmark
+
+The local campaign completed 9/9 Mip-NeRF 360 scenes at 30,000 updates, seed 42, a 1,000,000 Gaussian cap and six CPU workers on the GTX 1660 SUPER. Stump and Treehill both have valid completion receipts. Verified all nine final checkpoint and PLY hashes, dataset manifest hashes, evaluation milestones and all 246 final held-out views against the campaign's sorted every-eighth split. Recomputed the scene means and equal-scene aggregates. Training time over the nine successful attempts was 4 h 04 m 39 s and their summed process wall time was 4 h 18 m 16 s. Mean local 1080p kernel-render throughput was 89.67 FPS, and the highest PyTorch training peaks were 1.39 GiB allocated and 2.20 GiB reserved. [Campaign summary](../results/a05_mip360_local_all9_30k/summary.md) · [Native per-scene metrics](../results/a05_mip360_local_all9_30k/per_scene.csv).
+
+The native float-render scores were 27.3633 dB PSNR, 0.8100 SSIM, 0.1855 Alex LPIPS and 0.2787 VGG LPIPS. For the paper comparison, rescored all 246 saved 8-bit PNG pairs with the Graphdeco PSNR and SSIM functions and VGG LPIPS v0.1 at commit `54c035f7834b564019656c3e3fcc3646292f727d`. For each image, verified the left-hand ground-truth crop's dimensions and decoded RGB SHA-256 against the original final-view record before scoring the right-hand render. The VGG linear-weight SHA-256 was `a78928a0af1e5f0fcb1f3b9e8f8c3a2a5a3de244d830ad5c1feddc79b8432868`. The released AbsGS and FastGS scorers use the same VGG LPIPS implementation. [Graphdeco scorer](https://github.com/graphdeco-inria/gaussian-splatting/blob/54c035f7834b564019656c3e3fcc3646292f727d/metrics.py) · [All 246 rescored views](../results/a05_mip360_local_all9_30k/graphdeco_png_per_view.csv).
+
+| 30k method | PSNR ↑ | SSIM ↑ | VGG LPIPS ↓ | Mean final Gaussians | Source |
+|---|---:|---:|---:|---:|---|
+| A05-Abs, 1M cap, PNG rescore | 27.359 | 0.8119 | 0.2300 | 0.804M | Local nine-scene campaign |
+| Original 3DGS | 27.21 | 0.815 | 0.214 | — | [Kerbl et al., Table 1](https://cseweb.ucsd.edu/~viscomp/classes/cse274/wi26/papers/3d_gaussian_splatting_low.pdf#page=8) |
+| AbsGS-0008 | 27.41 | 0.815 | 0.211 | — | [Ye et al., Table 1](https://arxiv.org/html/2404.10484#S4.T1) |
+| 3DGS, FastGS rerun | 27.53 | 0.812 | 0.221 | 2.63M | [Ren et al., Table 1](https://openaccess.thecvf.com/content/CVPR2026/papers/Ren_FastGS_Training_3D_Gaussian_Splatting_in_100_Seconds_CVPR_2026_paper.pdf#page=6) |
+| Mini-Splatting | 27.32 | 0.821 | 0.217 | 0.53M | Ren et al., Table 1 |
+| FastGS | 27.56 | 0.797 | 0.261 | 0.40M | Ren et al., Table 1 |
+| FastGS-Big | 27.93 | 0.820 | 0.216 | 1.15M | Ren et al., Table 1 |
+
+Against the original 3DGS paper's per-scene appendix, the A05-Abs PSNR change averaged +0.44 dB indoors and −0.08 dB outdoors. Outdoor VGG LPIPS was 0.0274 higher on average. A05-Abs used about 69% fewer Gaussians than the separate 2.63M 3DGS rerun and about 52% more than Mini-Splatting. Another published 1M-budget comparison reports 27.85 dB for Taming 3DGS and 27.94 dB for 3DGS-MCMC, both above A05-Abs's 27.36 dB. The reference runs' camera and decoded target identities were not verified against the local artifact. These numbers establish literature context for this single seed. A matched control and matched-hardware timing remain unmeasured. [Original 3DGS appendix, Tables 4–6](https://cseweb.ucsd.edu/~viscomp/classes/cse274/wi26/papers/3d_gaussian_splatting_low.pdf) · [1M-budget references, Table S.3](https://arxiv.org/html/2610.13541v1#S1.T3).
+
+| Scene | A05-Abs PSNR | Δ vs. original 3DGS | A05-Abs SSIM | A05-Abs VGG LPIPS | Final Gaussians |
+|---|---:|---:|---:|---:|---:|
+| Bicycle | 25.08 | −0.16 | 0.7545 | 0.2493 | 999,611 |
+| Flowers | 21.48 | −0.04 | 0.6098 | 0.3309 | 999,576 |
+| Garden | 27.19 | −0.22 | 0.8557 | 0.1392 | 999,858 |
+| Stump | 26.68 | +0.13 | 0.7760 | 0.2352 | 999,389 |
+| Treehill | 22.40 | −0.09 | 0.6262 | 0.3532 | 999,625 |
+| Room | 31.73 | +1.09 | 0.9198 | 0.2182 | 611,964 |
+| Counter | 28.98 | +0.28 | 0.9048 | 0.2061 | 454,944 |
+| Kitchen | 31.05 | +0.73 | 0.9222 | 0.1317 | 688,582 |
+| Bonsai | 31.63 | −0.35 | 0.9379 | 0.2059 | 479,233 |
+
+All five outdoor scenes reached 1,000,000 live Gaussians and ended at a mean of 999,612. The cap limited eligible growth at 708 of their 720 recorded refinement events. The four indoor scenes finished at a mean of 558,681 and never reached 1,000,000 live Gaussians. From 15k to 30k, native mean PSNR rose from 26.9832 to 27.3633 dB with the final Gaussian count unchanged. Only the PNG metric rescore ran during this analysis. [Milestone metrics](../results/a05_mip360_local_all9_30k/milestones.csv).
+
+### 2026-12-11 · A05-Abs capacity analysis and proposed FastGS comparison
+
+Summed the 30 refinement records at steps 12,000 through 14,900 in each of the nine seed-42 1M [growth traces](../results/a05_mip360_local_all9_30k/runs). Outdoor scenes accepted 680,640 of 13,004,368 eligible split opportunities (5.23%). Indoor scenes accepted all 224,400. A parent may appear in multiple events. Eligibility alone does not measure the benefit of a split. [BudgetStrategy](../gsplat/strategy/budget.py) ranks additions and delegates pruning to [DefaultStrategy](../gsplat/strategy/default.py), which uses opacity and size. [FastGS](https://fastgs.github.io/) uses multi-view evidence for both operations.
+
+Proposed experiment only. Compare existing A05 at 400k with an equal-cap version that recycles weak, repeatedly observed contributors into long-axis splits supported by persistent error across distinct training cameras. Screen Bicycle, Garden and Room using internal validation views withheld from fitting, isolate recycling from ranking changes, and measure overhead. Freeze the configuration before the nine-scene 30k comparison using the full standard training split and Graphdeco PNG scoring. Report achieved counts and measure speed against official FastGS on the same GPU. No new training or implementation in this review.
+
+### 2026-12-11 · A06-A Gaussian recycling under the A05-Abs budget
+
+Implemented opt-in recycling in [BudgetStrategy](../gsplat/strategy/budget.py). At a refinement event with more eligible parents than free slots, remove a bounded number of repeatedly weak contributors before splitting. The donor signal is the maximum per-view top-K compositing weight summed over pixels and divided by the image's raster area. The first scored observation of each training image contributes to this estimate in each refinement window. Donors must have appeared among the top-K contributors in at least three distinct scored views. Growth-eligible parents and splats already marked for opacity or size pruning are excluded. Recycling skips opacity-reset steps and clears donor evidence at refinement and after resets.
+
+Each donated slot funds one additional Long-Axis Split using the existing A05-Abs gradient, residual and edge ranking. The CPU tests check donor protections, distinct-view accumulation, safe handling of masked pixels and opacity resets, and preservation of survivor optimizer rows. Growth logs record donor candidates, distinct camera counts, recycled slots and ordinary prunes. The population identity is `after = before − recycled + duplicated + split − pruned`. The live cap applies before ordinary pruning, and PyTorch can hold old and replacement tensors during a structural edit. [Strategy tests](../tests/test_budget_strategy.py) · [Training and validation worker](../scripts/a05_mip360_worker.py).
+
+For the Bicycle development pilot, both arms use seed 42, 7,000 optimizer updates, a 400,000 hard ceiling, and refinement at steps 600–5,900 every 100 steps. Every eighth member of the official training split is reserved for development evaluation. The official test renders are withheld from optimization and evaluation. Both arms use the provided SfM initializer from the full COLMAP reconstruction. A06-A enables recycling at step 2,500 with a limit of 0.25% of the scheduled population per event and a maximum donor coverage of 0.00001. The settings were chosen for this pilot before seeing its validation outcomes. The recipient ranking has no added multi-view residual persistence term. [Pilot inputs and run artifacts](../results/a06_recycling_bicycle_pilot_20261211).
+
+Both runs completed on the GTX 1660 SUPER. The audit verified identical initializer and camera-sequence hashes, disjoint groups of 147 training, 22 development, and 25 withheld official test images, and identical decoded development targets. All 54 events in each run were budget constrained and passed the population accounting check. A06-A recycled 30,177 slots over 34 events, starting at step 2,500. Both arms reached exactly 400,000 live Gaussians. The final counts were verified against the PLY exports. [Paired audit](../results/a06_recycling_bicycle_pilot_20261211/comparison.json) · [A06-A growth trace](../results/a06_recycling_bicycle_pilot_20261211/a06_a/growth.json).
+
+| Bicycle at 7,000 updates | PSNR (dB) ↑ | SSIM ↑ | VGG LPIPS ↓ | Final Gaussians | Training (s) | Peak allocated (MiB) |
+|---|---:|---:|---:|---:|---:|---:|
+| A05-Abs 400K | 21.6662 | 0.64371 | 0.40176 | 399,315 | 248.57 | 724.85 |
+| A06-A 400K | 21.6786 | 0.64477 | 0.40067 | 399,271 | 244.95 | 765.06 |
+
+These are means across the 22 internal development views using the benchmark worker's native float metrics. The final gain of 0.01245 dB is comparable to the 0.01237 dB difference already present before the first edit. The paired run establishes that redistribution operates under cap pressure. Estimating a quality or speed gain requires repeat runs. The nine-scene quality targets and comparison against FastGS were outside this pilot.
+
+All 25 strategy tests passed with the checkout's CUDA and MSVC environment activated. An earlier invocation lacked that environment and failed to load the native CUDA extension. The existing default benchmark planner still reports 108 A05-Abs runs. [Test output](../results/a06_recycling_bicycle_pilot_20261211/pytest.log) · [Pilot runner](../results/a06_recycling_bicycle_pilot_20261211/run_pair.py).
+
+### 2026-12-11 · Three-scene 400K recycling pilot on Room, Bicycle and Garden
+
+Completed four new runs on Room and Garden and re-audited the saved Bicycle pair. The new runs used the same source hashes, GPU UUID (GTX 1660 SUPER), package versions and pilot settings as Bicycle. Within each scene, both arms used seed 42, 7,000 optimizer updates, the progressive schedule under a hard ceiling of 400,000 live Gaussians, and 54 refinements at steps 600–5,900. A06-A began recycling at step 2,500 with a per-event limit of 0.25% of the scheduled population, at least three distinct donor views and maximum donor coverage of 0.00001. The benchmark's standard inputs were used at factor 2 for Room and factor 4 for Bicycle and Garden. [Runner and input artifacts](../results/a06_recycling_room_garden_pilot_20261211) · [Bicycle artifacts](../results/a06_recycling_bicycle_pilot_20261211).
+
+Every eighth member of each official training split was reserved for development. Room had 238 training, 34 development and 39 withheld official test images. Bicycle had 147, 22 and 25. Garden had 140, 21 and 24. The shared SfM initializer within each pair comes from the full official COLMAP reconstruction. Metrics are native float averages over each scene's development images. Training time and peak PyTorch allocation come from the benchmark worker's training measurements. The official test images were withheld from optimization and render evaluation.
+
+| Scene | Arm | PSNR (dB) ↑ | SSIM ↑ | VGG LPIPS ↓ | Final Gaussians | Training (s) | Peak allocated (MiB) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Room | A05-Abs | 31.31813 | 0.91302 | 0.31932 | 399,755 | 343.49 | 952.95 |
+| Room | A06-A | 31.28237 | 0.91270 | 0.31951 | 399,747 | 359.67 | 1,026.32 |
+| Bicycle | A05-Abs | 21.66618 | 0.64371 | 0.40176 | 399,315 | 248.57 | 724.85 |
+| Bicycle | A06-A | 21.67863 | 0.64477 | 0.40067 | 399,271 | 244.95 | 765.06 |
+| Garden | A05-Abs | 25.62192 | 0.77599 | 0.30163 | 399,771 | 264.60 | 777.18 |
+| Garden | A06-A | 25.62867 | 0.77756 | 0.29920 | 399,781 | 266.14 | 822.62 |
+
+| Scene | Cap-constrained events (A05-Abs / A06-A) | A06-A recycled slots | Recycling events | PSNR Δ at 2,500 | PSNR Δ at 4,000 | PSNR Δ at 7,000 |
+|---|---:|---:|---:|---:|---:|---:|
+| Room | 29 / 29 | 7,729 | 9 | −0.04576 | +0.03050 | −0.03577 |
+| Bicycle | 54 / 54 | 30,177 | 34 | −0.01237 | −0.01395 | +0.01245 |
+| Garden | 54 / 54 | 31,107 | 34 | −0.02208 | −0.05459 | +0.00676 |
+
+Each of the six runs peaked at exactly 400,000 live Gaussians before ordinary pruning. The audit verified matching initializer and camera sequence hashes, ordered camera draws and decoded development targets within each pair. It also verified finite final parameters, checkpoint and PLY hashes, PLY vertex counts, metric aggregates and the live-count arithmetic at every refinement. The first recycling edit in each scene occurred at step index 2,500, after the evaluation at 2,500 completed updates. [Three-scene audit and metrics](../results/a06_recycling_room_garden_pilot_20261211/comparison_all_three.json) · [Audit script](../results/a06_recycling_room_garden_pilot_20261211/audit_pair.py).
+
+A06-A recycled 69,013 slots cumulatively. Bicycle and Garden finished with small improvements on all three image metrics, while Room declined on all three. The equal-scene mean changed by −0.00552 dB PSNR, +0.00077 SSIM and −0.00111 VGG LPIPS. The PSNR differences before the first edit were comparable to or larger than the final differences. A06-A increased peak training allocation by 40.22–73.37 MiB, with training time changes of +16.18 s on Room, −3.62 s on Bicycle and +1.54 s on Garden. The pilot confirms redistribution under the cap. Quality and timing effects remain inconclusive at one seed on the three internal development splits. The 30,000-update benchmark targets remain untested by this pilot.
+
+To reproduce the training runs, copy [run_pilots.py](../results/a06_recycling_room_garden_pilot_20261211/run_pilots.py) into a fresh folder under `results`. From the checkout root, set `TORCH_EXTENSIONS_DIR` to the absolute path of `.cache/torch_extensions` and invoke `./.venv/Scripts/python.exe results/<fresh-folder>/run_pilots.py`. The initial launch with the system Python failed the CUDA probe before training. The checkout's CUDA-enabled `.venv` and native extension cache completed all four runs. Run `python results/a06_recycling_room_garden_pilot_20261211/compare_pilots.py` to regenerate the paired audit and three-scene comparison from the saved results.
+
+### 2026-12-11 · A06 adaptive redistribution implementation and integration checks
+
+The A06 launcher defines 15 matched development runs on Room, Bicycle and Garden. The default protocol uses seed 42, 30,000 optimizer updates, the official SfM initializer and every eighth member of the official training split for development evaluation. It records source and dataset hashes, checks the initialization and camera sequence hashes across arms, and verifies identical ordered validation targets by decoded RGB hash. Official test views are withheld from optimization and render evaluation during development. [A06 launcher](../scripts/run_a06_mip360.py) · [Training and audit worker](../scripts/a05_mip360_worker.py).
+
+| Arm | Densification and pruning | Gaussian ceiling |
+|---|---|---:|
+| A05-Abs | Existing gradient, residual and edge ranking with Long-Axis Split | 400,000 |
+| A06-A | A05-Abs with weak-contributor recycling under binding demand | 400,000 |
+| A06-B | A05-Abs plus a persistent multi-view residual ranking term | 400,000 |
+| A06-C | A06-A and A06-B with edge- and residual-protected donor selection | 400,000 |
+| A06-D | A06-C with contribution-ranked compression and a final optimization period | 600,000 → 400,000 |
+
+**Recipient ranking.** For each Gaussian, the first scored observation from each camera in a refinement window adds its top-K compositing-weighted mean pixel L1. A camera votes for high error at L1 ≥ 0.05. At least three distinct high-error cameras and high error in at least 35% of the observed cameras are required in each of two consecutive windows. The mean high-error signal, divided by contributing view count, adds a median-normalized ranking term with weight 1.0. Existing gradient eligibility and Long-Axis Split are retained. New children start without persistence evidence. Opacity resets clear the multi-view evidence and streaks. [Allocation statistics](../gsplat/strategy/allocation.py) · [Budget strategy](../gsplat/strategy/budget.py).
+
+**Donor selection and compression.** A06-A retains the previous donor settings, including the 0.25% per-event recycling limit from step index 2,500. A06-C and D also protect peak edge responses of at least 0.10 and Gaussians with persistent high residuals. The peak per-view compositing mass and camera support estimate rendering contribution. A larger share of compositing weight behind a stronger contributor on the same pixel lowers donor priority for retention. This overlap is a proxy for redundancy. Compression protects edge and persistent-error Gaussians until the quota requires touching them and records the number removed. D can grow to 600K at step index 3,000 and holds that ceiling through 10,000. It then compresses at refinement events toward 500K at 15,000 and 400K at 20,000, followed by optimizer-only training. A model can underfill the scheduled ceiling. The live-count audit checks `after = before − recycled − compressed + duplicated + split − pruned` at every event. [Budget strategy](../gsplat/strategy/budget.py) · [Worker audit](../scripts/a05_mip360_worker.py).
+
+**Split residual and timing diagnostics.** The optional development probe samples up to 512 training-image pixels attributed to chosen split parents. It compares L1 when the same camera next appears before another edit or opacity reset. The observed changes include intervening optimizer updates and all edits from the split event. They are descriptive. The `--profile` option samples CPU and CUDA-stream elapsed time for contributor extraction, attribution, ranking, topology, compression and the splat optimizer. The acceleration arms test a combined donor-removal and split rebuild, less frequent scoring, SparseAdam, visibility-filtered Adam, and periodic refresh of consistently low-error splats. Multi-view evidence reuses the native top-K query and accumulates its per-view signals in one indexed CUDA reduction. The options vary training behavior and require their own controlled quality and timing measurements. [Allocation instrumentation](../gsplat/strategy/allocation.py) · [Structural edit implementation](../gsplat/strategy/ops.py).
+
+Run these from the checkout root. On Windows, use `./.venv/Scripts/python.exe` in place of `python` with `--use-current-python` to reuse the existing CUDA environment. Set `TORCH_EXTENSIONS_DIR` to the absolute path of `.cache/torch_extensions` to reuse the local extension.
+
+```powershell
+python scripts/run_a06_mip360.py --plan
+python scripts/run_a06_mip360.py --use-current-python --out results/a06_mip360_pilot
+python scripts/run_a06_mip360.py --use-current-python --profile --scenes bicycle --arms a06_c a06_fused a06_less_scoring a06_sparse a06_visible a06_converged --out results/a06_bicycle_profile
+python scripts/run_a06_mip360.py --plan --benchmark-arm a06_c
+python scripts/score_a06_png.py <completed-campaign> <graphdeco-checkout>
+```
+
+The benchmark-arm command above previews a single arm over nine scenes. Run the selected arm after freezing it on development evidence. The launcher writes native float metrics and final PNG pairs. The PNG scorer checks target hashes and uses Graphdeco VGG LPIPS at revision `54c035f7834b564019656c3e3fcc3646292f727d`. For a FastGS comparison, use the same held-out images, evaluator and GPU for both methods. The proposed quality gates are at least 27.60 dB PSNR, at least 0.810 SSIM, at most 0.230 VGG LPIPS and at most 400,000 final Gaussians. [PNG scorer](../scripts/score_a06_png.py) · [Graphdeco metrics](https://github.com/graphdeco-inria/gaussian-splatting/blob/54c035f7834b564019656c3e3fcc3646292f727d/metrics.py) · [FastGS Table 1](https://openaccess.thecvf.com/content/CVPR2026/papers/Ren_FastGS_Training_3D_Gaussian_Splatting_in_100_Seconds_CVPR_2026_paper.pdf#page=6).
+
+**GPU smoke checks.** The 140-update Bicycle runs on the GTX 1660 SUPER used seed 42 and 22 internal development views. A06-A recycled 1,568 slots. A06-B selected 3,933 parents carrying persistent evidence. A06-C recycled 1,293 slots and selected 3,979 such parents. The three arms reached a peak of exactly 160,000 Gaussians and passed the event-count audit. Bicycle A06-D underfilled the smoke compression ceiling. Garden A06-D peaked at 239,175 and removed 79,165 Gaussians across six compression events, finishing at 160,000. Its recorded protected-prune count was zero. The split revisit instrumentation passed the targeted test. There were no same-camera residual pairs in the 140-update Bicycle or Garden smoke runs. [Bicycle result table](../results/a06_allocation_smoke_20261211/per_scene.csv) · [Garden compression trace](../results/a06_compression_garden_smoke_20261211/runs/garden_a06_d_s42/growth.json).
+
+All 40 tests in the long-axis and budget strategy suites passed with the checkout's CUDA environment active. A first test invocation omitted that environment and could not load the extension. The Graphdeco scorer initially received strided RGB tensors that the pinned PSNR function could not flatten with `view`. Passing contiguous CHW images fixed the integration. The published scorer verified all 21 Garden development target hashes and returned 19.61344 dB PSNR, 0.40453 SSIM and 0.62382 VGG LPIPS under the 140-update smoke protocol. The local VGG linear-weight SHA-256 matched the previous nine-scene audit, `a78928a0af1e5f0fcb1f3b9e8f8c3a2a5a3de244d830ad5c1feddc79b8432868`. [Test output](../results/a06_allocation_smoke_20261211/pytest.log) · [PNG scoring receipt](../results/a06_compression_garden_smoke_20261211/graphdeco_summary.json).
+
+The Bicycle A06-C profile attributed a median 13.32 ms on the CUDA stream to the contributor query and 24.97 ms to processing attribution at each sampled scoring step. Halving the scoring frequency reduced profiled scoring calls from 43 to 21. The fused structural rebuild matched separate removal and split on identical CPU inputs, including optimizer rows and scene lineage. Training elapsed time was 6.96 s for A06-C, 7.04 s for the fused variant and 5.90 s with less frequent scoring. Those short runs reflect different sampled estimates and training trajectories. They establish execution and identify measured costs. Ranking quality and production speed require repeated, longer runs. [A06-C profile](../results/a06_allocation_smoke_20261211/runs/bicycle_a06_c_s42/allocation_profile.json) · [Acceleration smoke results](../results/a06_allocation_smoke_20261211/per_scene.csv).
+
+The first SparseAdam, visible-Adam and converged-region jobs failed at initialization because the optimizer factory passed Adam's `fused` argument to all three modes. The factory now applies it to standard Adam. The fresh control and all three repaired Bicycle variants passed training, matching of development inputs, and the live-count audit. Each peaked at 160,000 Gaussians. On this smoke protocol, training took 6.88 s with A06-C, 7.31 s with SparseAdam, 6.56 s with visibility-filtered Adam, and 6.58 s with the converged-region refresh rule. These are single short-run timings. The default launcher plans 15 full development runs and the benchmark mode plans nine runs for a frozen arm. Those full experiments, the 400K quality target and the same-GPU FastGS comparison remain open. [Optimizer rerun results](../results/a06_optimizer_smoke_20261211/per_scene.csv) · [Optimizer initializer](../examples/splat_initialization.py).
+
+### 2026-12-11 · Quality-first A06 with an evidence-driven Gaussian ceiling
+
+The requested main A06 mode prioritizes image quality and lets the final Gaussian count differ by scene. The `a06` arm combines Long-Axis Split, weak-contributor recycling, persistent multi-view ranking, and protected donor selection. Its working ceiling ramps to 300,000 by refinement step 3,000, or stays at the initial SfM count if that is already higher. From then through step 20,000, it raises the ceiling when the number of eligible parents with persistent error exceeds the available slots. Each event opens at most the unmet count and 5% of the current Gaussian population, with a minimum allowance of one slot. Persistent candidates get first priority on expansion events. The ceiling stays where it is when existing capacity covers demand. Standard pruning and recycling still apply. The run finishes at 30,000 updates with the population produced by training.
+
+The initial hard upper limit is 900,000 and can be set with `--max-gaussians`. This limit is a configurable bound on live count. Peak VRAM also depends on image resolution, optimizer buffers and the topology edit, so the count alone does not establish that a scene will fit on a given GPU. The controller consumes only training-view evidence. Improvement on held-out views remains a benchmark question. The older fixed-budget variants and A06-D compression remain available as reference arms. The worker audits the ceiling and population at every edit and reports both the realized count and the final ceiling. [Budget strategy](../gsplat/strategy/budget.py) · [Benchmark worker](../scripts/a05_mip360_worker.py).
+
+```powershell
+$env:TORCH_EXTENSIONS_DIR = (Resolve-Path .cache/torch_extensions).Path
+./.venv/Scripts/python.exe scripts/run_a06_mip360.py --use-current-python --benchmark-arm a06 --out results/a06_quality_first_benchmark
+./.venv/Scripts/python.exe scripts/run_a06_mip360.py --plan --benchmark-arm a06 --max-gaussians 1000000
+./.venv/Scripts/python.exe scripts/run_a06_mip360.py --use-current-python --smoke --scenes bicycle garden --arms a05_abs a06 --out results/a06_quality_first_smoke_20261211
+```
+
+The planner returns nine official-split runs with the requested custom hard limit and preserves the original 15-run development matrix.
+
+**Verification.** All 41 tests in the budget strategy and Long-Axis Split suites passed. Tests cover holding the ceiling after one residual window, opening slots for persistent candidates over higher-gradient candidates, holding the limit after errors subside, and respecting the hard limit. Pytest reported the existing unknown configuration option `env`. The 140-update smoke campaign on the GTX 1660 SUPER completed all four runs on matching development inputs. The reduced smoke protocol uses a 120,000 adaptive warmup ceiling and a 240,000 hard limit.
+
+| Scene | Adaptive expansions | Final ceiling | Final PLY count | Recycled | Scheduled removals |
+|---|---:|---:|---:|---:|---:|
+| Bicycle | 6 | 122,788 | 122,741 | 1,676 | 0 |
+| Garden | 8 | 150,588 | 150,588 | 3,244 | 0 |
+
+The worker audited every edit, and the exported PLY headers matched both adaptive final counts. The short-run quality results were mixed. Against the smoke A05-Abs arm, Bicycle PSNR moved from 16.068 to 16.240 dB and VGG LPIPS from 0.7606 to 0.7635. Garden PSNR moved from 19.693 to 19.608 dB and VGG LPIPS from 0.6491 to 0.6537. These runs verify the controller and scene-dependent ceiling. A full-length quality comparison remains pending. [Smoke results](../results/a06_quality_first_smoke_20261211/per_scene.csv) · [Bicycle trace](../results/a06_quality_first_smoke_20261211/runs/bicycle_a06_s42/growth.json) · [Garden trace](../results/a06_quality_first_smoke_20261211/runs/garden_a06_s42/growth.json) · [Test output](../results/a06_quality_first_smoke_20261211/pytest.log).
+
+### 2026-12-11 · Quality-first A06 completed nine-scene benchmark
+
+The adaptive `a06` campaign finished all nine Mip-NeRF 360 scenes at 30,000 updates and seed 42 on the same GTX 1660 SUPER as the 1M-cap A05-Abs campaign. Both campaigns used six CPU threads. For every scene, the dataset, SfM initialization and training camera sequence hashes matched, as did the ordered names, dimensions and decoded RGB hashes of all 246 held-out targets. The review verified all nine A06 final checkpoint hashes and both arms' PLY hashes and vertex counts. A06's saved PNG pairs were scored with the same Graphdeco PSNR, SSIM and VGG LPIPS v0.1 evaluator as A05-Abs, pinned at `54c035f7834b564019656c3e3fcc3646292f727d`. Each scene contributes equally to the overall mean. [A06 completion summary](../results/a06_quality_first_benchmark/summary.json) · [A06 PNG scores](../results/a06_quality_first_benchmark/graphdeco_per_view.csv) · [A05-Abs PNG scores](../results/a05_mip360_local_all9_30k/graphdeco_png_per_view.csv) · [Paired results](../results/a06_quality_first_benchmark/comparison_a05_abs.csv).
+
+| Metric | A05-Abs, 1M cap | Adaptive A06 | A06 minus A05-Abs |
+|---|---:|---:|---:|
+| PSNR (dB) ↑ | 27.3586 | 26.9333 | −0.4253 |
+| SSIM ↑ | 0.81186 | 0.78262 | −0.02924 |
+| VGG LPIPS ↓ | 0.22997 | 0.28157 | +0.05160 |
+| Mean final Gaussians ↓ | 803,642 | 343,119 | −57.3% |
+| Mean training time ↓ | 27m 11s | 20m 17s | −25.4% |
+
+All nine scenes declined on all three image metrics, so this configuration missed the image-quality objective. Stump and Garden had the largest PSNR losses, 0.910 and 0.900 dB. The five outdoor scenes lost 0.563 dB PSNR and 0.04829 SSIM on average, and VGG LPIPS rose by 0.08174. The four indoor scenes lost 0.253 dB and 0.00543 SSIM, and VGG LPIPS rose by 0.01393. The campaign recorded 3h 02m 36s of summed training time and 3h 18m 00s of summed per-run wall time. FastGS Table 1 reports 27.56 dB, 0.797 SSIM, 0.261 LPIPS and 400K Gaussians. Its published timing remains a separate hardware measurement. [FastGS Table 1](https://openaccess.thecvf.com/content/CVPR2026/papers/Ren_FastGS_Training_3D_Gaussian_Splatting_in_100_Seconds_CVPR_2026_paper.pdf#page=6).
+
+Final A06 populations ranged from 299,837 on Bonsai to 453,921 on Bicycle. The controller expanded 509 times and recycling replaced 1,151,518 slots cumulatively across the nine runs. Recorded compression was zero. The live-count arithmetic and working ceiling held at every refinement. The 900,000 hard limit and the 5% per-refinement expansion bound never constrained a post-warm-up decision across 1,530 decisions. At 849 of 850 outdoor decisions, eligible split candidates outnumbered realized splits. For example, Stump averaged 149,254 eligible candidates per post-warm-up decision, with persistent multi-view error qualifying an average of 349, and its working ceiling ended at 301,311. Counts across decisions can include the same Gaussian more than once. The observed constraint was the persistent-error trigger for opening new slots. [Allocation audit](../results/a06_quality_first_benchmark/allocation_audit.json) · [Stump growth trace](../results/a06_quality_first_benchmark/runs/stump_a06_s42/growth.json).
+
+This single-seed comparison measures the complete A06 configuration against the existing A05-Abs baseline. The arms also differ in allocation ranking, recycling, budget policy and refinement stop step, so the benchmark cannot isolate their individual effects on quality.
+
+### 2026-12-11 · A06 repair for restricted Gaussian growth
+
+The previous A06 treated persistent multi-view error as the sole reason to open new slots. The full-run audit showed that the 900K upper bound and the 5% per-event growth bound did not constrain the run. Stump averaged 149,254 eligible parents and 349 persistent-error eligible parents per post-warm-up decision. It stopped near 301K and lost 0.910 dB against the existing A05-Abs benchmark.
+
+The `a06` arm now gives ordinary split demand a route to open slots. At each post-warm-up refinement, compute the desired capacity as the greater of half of the ordinary eligible pool, rounded up, and the persistent-error pool. Both pools use the same eligibility conditions, so taking the greater count avoids counting persistent parents twice. Open only the unmet slots, within 2.5% of the current live population per refinement and within the hard ceiling. The existing gradient, residual, edge, and multi-view scores rank eligible parents. Persistent error still contributes to ranking and protects recycling donors, and the revised arm shares the available slots across the combined ranking. Low-contribution recycling and the 20,000-step last refinement remain in this arm.
+
+The full-length default warmup reaches 450,000 at step index 3,000 and the configurable hard ceiling is 1,200,000. These settings were selected after auditing the earlier run and comparing candidate pressure with the A05-Abs traces. The pilot uses that ceiling as a guard on a GTX 1660 SUPER. The old 300K-warmup, 900K, persistent-only rule is reproducible as `a06_persistent`. The worker checks the recorded demand, the opening amount, the hard ceiling and the live-count arithmetic at every event.
+
+The targeted regression campaign uses the official split on Stump and Garden, which had the largest earlier losses, and Room as an indoor check. It uses seed 42 and 30,000 updates per scene. This is a targeted repair comparison against the archived A06 and A05-Abs results. The earlier official results guided the selection of the scenes and the controller change.
+
+```powershell
+$env:TORCH_EXTENSIONS_DIR = (Resolve-Path .cache/torch_extensions).Path
+./.venv/Scripts/python.exe scripts/run_a06_mip360.py --use-current-python --benchmark-arm a06 --scenes stump garden room --out results/a06_growth_repair_20261211
+```
+
+[Regression protocol](../results/a06_growth_repair_20261211/protocol.json).
+
+### 2026-12-12 · A06 growth repair completed the nine-scene benchmark
+
+All nine Mip-NeRF 360 runs completed 30,000 updates with seed 42 on the GTX 1660 SUPER using six CPU threads. This campaign used the revised adaptive growth rule with a 100,000,000-Gaussian configured upper bound, effectively uncapped for the observed populations. The working ceiling still ramps to 450,000 at step 3,000 and grows in response to split demand. The benchmark evaluated 246 held-out views. [Protocol](../results/a06_growth_repair_all9_uncapped/protocol.json) · [GPU environment](../results/a06_growth_repair_all9_uncapped/gpu-0.json) · [Completion summary](../results/a06_growth_repair_all9_uncapped/summary.json).
+
+The supplied results match the trainer's per-scene CSV at the displayed precision. Reserved VRAM is the peak reported by the PyTorch allocator. The comparison below uses the same Graphdeco evaluator as the earlier A05-Abs and adaptive A06 comparison. [Per-scene results](../results/a06_growth_repair_all9_uncapped/per_scene.csv).
+
+| Scene | PSNR (dB) | SSIM | LPIPS Alex | LPIPS VGG | Final Gaussians | Peak Gaussians | Train time (s) | Peak reserved VRAM (GiB) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `room` | 31.607 | 0.9188 | 0.1694 | 0.2993 | 563,411 | 566,506 | 1,786.5 | 1.52 |
+| `garden` | 27.142 | 0.8518 | 0.0986 | 0.1702 | 1,210,179 | 1,210,582 | 1,881.8 | 2.52 |
+| `bonsai` | 31.425 | 0.9358 | 0.1401 | 0.2678 | 474,557 | 475,067 | 1,565.9 | 1.47 |
+| `counter` | 28.963 | 0.9038 | 0.1614 | 0.2740 | 432,508 | 466,799 | 1,774.1 | 1.54 |
+| `kitchen` | 31.335 | 0.9231 | 0.1012 | 0.1689 | 590,815 | 591,768 | 2,109.3 | 1.79 |
+| `bicycle` | 25.366 | 0.7714 | 0.1684 | 0.2576 | 2,125,336 | 2,126,098 | 2,365.8 | 4.49 |
+| `flowers` | 21.532 | 0.6098 | 0.2907 | 0.3569 | 1,409,454 | 1,409,988 | 1,972.9 | 3.11 |
+| `stump` | 26.854 | 0.7836 | 0.1619 | 0.2773 | 1,702,476 | 1,703,298 | 1,960.7 | 3.69 |
+| `treehill` | 22.427 | 0.6293 | 0.3099 | 0.3947 | 1,843,242 | 1,843,909 | 2,170.3 | 3.89 |
+
+The equal-scene means were 27.406 dB PSNR, 0.8142 SSIM, 0.1780 Alex LPIPS, 0.2741 VGG LPIPS, and 1,150,220 final Gaussians. Summed training time was 4 h 53 min 7 s. Bicycle had the largest peak population and reserved VRAM. [Aggregate metrics](../results/a06_growth_repair_all9_uncapped/aggregates.csv).
+
+### 2026-12-12 · A06 comparison with other Mip-NeRF 360 methods
+
+Rescored all 246 saved 8-bit A06 render pairs with Graphdeco PSNR, SSIM and VGG LPIPS v0.1 at `54c035f7834b564019656c3e3fcc3646292f727d`. For each of the three local configurations, matched the ordered test-view names, dimensions and decoded RGB hashes and verified matching dataset, SfM initializer and training camera sequence hashes. Each configuration ran 30,000 updates at seed 42 on the same GTX 1660 SUPER with six CPU threads. Each scene has equal weight in the quality means. [Rescoring summary](../results/a06_growth_repair_all9_uncapped/graphdeco_summary.json) · [Rescored views](../results/a06_growth_repair_all9_uncapped/graphdeco_per_view.csv) · [Matched per-scene comparison](../results/a06_growth_repair_all9_uncapped/comparison_matched_local.csv).
+
+| Local method | PSNR (dB) ↑ | SSIM ↑ | LPIPS VGG ↓ | Mean final Gaussians | Mean train time (min) | Max reserved VRAM (GiB) |
+|---|---:|---:|---:|---:|---:|---:|
+| A05-Abs, 1M cap | 27.3586 | 0.81186 | 0.22997 | 803,642 | 27.18 | 2.20 |
+| Earlier adaptive A06 | 26.9333 | 0.78262 | 0.28157 | 343,119 | 20.29 | 1.46 |
+| A06 growth repair, effectively uncapped | 27.4010 | 0.81596 | 0.22485 | 1,150,220 | 32.57 | 4.49 |
+
+The repaired A06 improved all three metrics on all nine scenes relative to the earlier A06, with a mean PSNR gain of 0.468 dB. Relative to A05-Abs, the repaired A06 gained 0.042 dB PSNR and 0.00410 SSIM, and reduced VGG LPIPS by 0.00512, using 43.1% more Gaussians and 19.8% more training time. PSNR improved in five of nine scenes. Bicycle and Kitchen had the largest gains, 0.282 and 0.275 dB, while Bonsai had the largest loss, 0.218 dB. These are single-seed results across full configurations with different population limits and refinement schedules.
+
+The published references below are from the FastGS authors' Table 1, which reports 30,000-step runs on an RTX 4090. The released FastGS evaluation uses all nine scenes, the supplied `images_2` indoors and `images_4` outdoors, every eighth filename after sorting as the test split, and VGG LPIPS on rendered images. A06 used a GTX 1660 SUPER. Published timings give hardware context. Published view hashes are unavailable for independent verification. [FastGS Table 1](https://openaccess.thecvf.com/content/CVPR2026/papers/Ren_FastGS_Training_3D_Gaussian_Splatting_in_100_Seconds_CVPR_2026_paper.pdf#page=6) · [Evaluation launcher](https://github.com/fastgs/FastGS/blob/main/full_eval.py) · [Test split](https://github.com/fastgs/FastGS/blob/main/scene/dataset_readers.py) · [Metric implementation](https://github.com/fastgs/FastGS/blob/main/metrics.py).
+
+| Published method | PSNR (dB) ↑ | SSIM ↑ | LPIPS VGG ↓ | Final Gaussians (M) | Train time (min) |
+|---|---:|---:|---:|---:|---:|
+| 3DGS | 27.53 | 0.812 | 0.221 | 2.63 | 20.93 |
+| Mini-Splatting | 27.32 | 0.821 | 0.217 | 0.53 | 17.69 |
+| Speedy-Splat | 26.91 | 0.781 | 0.295 | 0.30 | 13.38 |
+| Taming-3DGS | 27.48 | 0.794 | 0.261 | 0.68 | 5.36 |
+| DashGaussian | 27.73 | 0.817 | 0.218 | 2.40 | 6.35 |
+| FastGS | 27.56 | 0.797 | 0.261 | 0.40 | 1.93 |
+| FastGS-Big | 27.93 | 0.820 | 0.216 | 1.15 | 3.58 |
+
+A06 averaged about 56% fewer Gaussians than the published 3DGS run, with 0.129 dB lower PSNR, 0.004 higher SSIM and 0.004 higher VGG LPIPS. FastGS had 0.159 dB higher PSNR and used 0.40M Gaussians, while A06 had 0.019 higher SSIM and 0.036 lower VGG LPIPS. FastGS-Big had the same rounded mean count as A06 and led on all three quality metrics, including a 0.529 dB PSNR advantage. Mini-Splatting traded 0.081 dB PSNR for higher SSIM and lower LPIPS at under half the Gaussian count of A06.
+
+### 2026-12-12 · FastGS quality and runtime gap analysis
+
+Compared A06's Graphdeco PNG scores with the published FastGS-Big scene rows. FastGS-Big's PSNR lead averaged 0.90 dB indoors and 0.22 dB outdoors. Bonsai had the largest gap at +1.55 dB, followed by Kitchen at +0.84 dB. Room is a near-equal-count case: FastGS-Big reported 0.57M Gaussians and 32.20 dB, and A06 had 0.563M and 31.60 dB. On Bicycle, A06 led FastGS-Big on PSNR, SSIM and VGG LPIPS with 2.13M final Gaussians versus 1.55M. Aggregate count conceals both those scene-level differences and the count during training. The A06 Bicycle trace already showed 1.99M at step index 15,000 and 2.12M at 20,000. [Local scores](../results/a06_growth_repair_all9_uncapped/graphdeco_per_scene.csv) · [Bicycle trace](../results/a06_growth_repair_all9_uncapped/runs/bicycle_a06_s42/training_curve.csv) · [FastGS per-scene results](https://arxiv.org/html/2511.04283v2#S12).
+
+FastGS accumulates high-error pixel counts over ten sampled training views, uses a threshold on that evidence for densification, and uses photometric-loss-weighted evidence for pruning, including late pruning. A06 also uses multi-view evidence, with residual persistence and contribution-based recycling. The repaired A06 arm can additionally open capacity based on ordinary gradient-eligible demand, and keeps growing through about 20K steps. FastGS-Big densifies every 100 steps through the 15K growth phase versus every 500 for base FastGS. Its public launch script also uses scene-specific thresholds and learning rates. These differences are plausible contributors to the quality gap. The comparison does not isolate the effect of any one setting. [FastGS method and setup](https://arxiv.org/html/2511.04283v2#S4) · [FastGS-Big launch script](https://github.com/fastgs/FastGS/blob/main/train_big.sh) · [A06 benchmark launcher](../scripts/run_a06_mip360.py) · [A06 ranking and allocation](../gsplat/strategy/budget.py).
+
+The FastGS paper's RTX 4090 ablation provides a hardware-controlled anchor for base FastGS. Adding multi-view densification alone to 3DGS-accel cut mean time from 7.10 to 3.53 minutes and count from 2.64M to 0.53M, with higher PSNR and weaker SSIM and LPIPS. Pruning alone gave 5.32 minutes, compact tile culling alone gave 6.13 minutes, and the combined method gave 1.93 minutes. The accelerated backbone uses per-splat parallel backpropagation and a scheduled Adam optimizer. The released default optimizer updates higher-order spherical harmonics every 16 steps through 15K, and both optimizer groups every 32 and 64 steps in the later phases. The A06 benchmark uses packed gsplat rasterization and steps its standard Adam optimizers each iteration. The A06 campaign has no allocation profile, so runtime contributions of rendering, scoring, backward and Adam were not measured. A06's GTX 1660 SUPER time is evaluation-excluded elapsed wall time, while the released FastGS timer sums CUDA-event intervals and excludes saves. A measured FastGS-Big versus A06 speedup requires a shared GPU and timing boundary. No training was launched for this review. [FastGS ablation](https://arxiv.org/html/2511.04283v2#S5.SS4) · [FastGS optimizer schedule](https://github.com/fastgs/FastGS/blob/main/scene/gaussian_model.py#L208-L227) · [FastGS timer](https://github.com/fastgs/FastGS/blob/main/train.py#L95-L157) · [A06 trainer](../examples/simple_trainer.py).
+
+### 2026-12-12 · A07 proposal for quality and training time on Mip-NeRF 360
+
+**Planning only.** Preserve the uncapped A06 growth repair as the baseline. No training, implementation or benchmark rerun was performed for this proposal. The question is whether the time needed to recover from structural edits can predict when to end growth and where to spend the remaining optimization time.
+
+#### Evidence from the archived A06 runs
+
+Recomputed equal-scene means from the nine [run directories](../results/a06_growth_repair_all9_uncapped/runs/), using the six evaluation records in each `result.json`. Use trainer metrics only for changes along a trajectory. Use [Graphdeco scores](../results/a06_growth_repair_all9_uncapped/graphdeco_per_scene.csv) for comparisons with papers.
+
+| Updates | Mean elapsed minutes | Mean live Gaussians | Native PSNR | Native SSIM |
+|---:|---:|---:|---:|---:|
+| 15,000 | 15.34 | 1,093,406 | 26.994 | 0.8053 |
+| 20,001 | 21.47 | 1,150,220 | 27.084 | 0.8072 |
+| 30,000 | 32.57 | 1,150,220 | 27.406 | 0.8142 |
+
+Across 459 events in the nine `growth.json` files with zero-based step indices 15,000 through 20,000, A06 added 3,007,208 slots, pruned 1,970,970 and recycled 524,915. Of the ordinary prunes, 1,672,594 (84.9%) occurred at 15,100 or 18,100, the first refinement after each late global opacity reset. On [Bonsai](../results/a06_growth_repair_all9_uncapped/runs/bonsai_a06_s42/growth.json), 132,136 additions left a net gain of 6,628. These are event totals. They do not identify which children survived, why each prune occurred or whether the churn hurt quality. [Reset and prune ordering](../gsplat/strategy/default.py) · [Budget event accounting](../gsplat/strategy/budget.py).
+
+After 20,001 updates, quality improved by 0.580 dB indoors and 0.116 dB outdoors with fixed population. Mean native VGG LPIPS fell by 0.0085 indoors and 0.0157 outdoors. Treehill lost 0.009 dB while improving SSIM by 0.0096 and native VGG LPIPS by 0.0227. Cutting the whole final phase risks losing both indoor fidelity and outdoor detail. Even removing the entire 15K to 20K interval at zero quality cost would save only 18.8% of elapsed training time if all other costs stayed fixed.
+
+#### Proposed experiment sequence
+
+- [x] **1. Establish the clock.** Run repaired A06, FastGS and FastGS-Big on one GPU with the same resolutions, split, target hashes and scoring. Start with Bonsai for the indoor gap, Bicycle for outdoor detail and memory, and Treehill for the PSNR versus perceptual tradeoff. Use internal development views drawn from the training set for selection. Time synchronized training wall time including all selection, data transfers, probes and optimizer work. Exclude compilation, evaluation and exports consistently and report them separately. Collect a separate profile for input stalls, projection, binning and sorting, forward, loss, backward, attribution, edits and Adam. Count Gaussian–tile pairs, peak reserved memory and time by training phase. If a reference fails on the local GPU, move all timed arms to the same supported GPU. [Updated scope and completed evidence](#2026-12-12--a07-stage-1-closeout).
+- [x] **2. Isolate late resets and additions on Bonsai.** Forked just before step index 15,000 and crossed late resets with late splitting and recycling while keeping ordinary pruning on the same cadence. Compared equal elapsed time and 30K endpoints, audited survival, and reviewed recovery and saved development renders. A3, with neither late reset nor growth, is the fixed control for Step 3 on Bonsai. The outdoor replication on Bicycle and Treehill remains open. [Bonsai results](#bonsai-four-arm-result).
+- [ ] **3. Test the scheduling hypothesis.** Keep A06 eligibility and Long-Axis Split. Track RGB MSE and structural error on fixed training-camera patches before and after edits, including unaffected patches for comparison. Measure seconds until both return within ordinary fluctuation of the pre-edit values and how much they subsequently improve. Estimate fluctuation in edit-free windows. Treat recovery as a proxy and validate it against the controlled forks. If delayed recovery predicts poor returns, pause new edits in those regions, use ordinary optimization and periodically retry. Keep a minimum exploration share and invalidate stale evidence after opacity resets. Compare against the best fixed cutoff and the original A06. Drop this controller if it cannot beat a simple schedule after overhead.
+- [ ] **4. Accelerate the dominant computation.** If rasterization and backward dominate, prototype full-resolution block sampling after the initial dense phase. Compare uniform blocks, high-error blocks and blocks ranked by recent improvement in RGB and structure per estimated millisecond. Refresh with full frames, retain SSIM borders, correct sampling probabilities and end with dense polishing. Skip work before tile list generation and backward. Verify dense equivalence at full coverage. If optimizer or host costs dominate, first test fused dense updates, reduced synchronization and allocation reuse independently. Verify quality after each change. A late-only optimization cannot achieve a twofold speedup since 65.9% of the baseline time has already elapsed by 20K.
+- [ ] **5. Close the quality gap separately.** On Bonsai and Room, compare the best schedule with an earlier start to uninterrupted polishing and an independent test of a small late MSE term replacing part of L1 while preserving SSIM weight. If indoor error remains localized to fine edges, test extra early splits there at matched time. Use Bicycle and Treehill to detect detail loss. Retain a change only if it improves the development tradeoff. Compare A06, schedule alone, acceleration alone and both together before adding the loss variant.
+- [ ] **6. Freeze and verify.** Use two paired development seeds, then report all nine scenes and three paired seeds where feasible. For final evaluation restore the full training split, score the 246 official views with the pinned Graphdeco evaluator, and publish per-scene deltas, equal-scene means, quality versus elapsed time, final count, peak memory and timing dispersion. Previous official results motivated the pilot selection. Use a separate scene set before claiming broader generalization.
+
+**Proposed decision thresholds.** First target at least 2× the local A06 speed (at most 16.3 minutes on the same GTX 1660 SUPER) within 0.05 dB PSNR, 0.002 SSIM and 0.003 VGG LPIPS of matched A06, with no scene losing over 0.2 dB. Next aim for 27.60 dB, 0.816 SSIM and at most 0.225 LPIPS within 1.25× the measured base FastGS time. The higher-quality goal is 27.85 dB, 0.820 SSIM and at most 0.218 LPIPS within 1.25× measured FastGS-Big time. These are proposed tolerances, not predictions. Keep the earlier 400K compression objective as a separate comparison. Report the original paper values alongside measured baselines. [FastGS Table 1](https://arxiv.org/html/2511.04283v2#S5).
+
+**Prior work and distinction.** FastGS uses multi-view error counts and contribution-based pruning. [TurboGS](https://proceedings.mlr.press/v306/dong26k.html) already samples high-error tiles and [Unified Loss-Aware Density Control](https://arxiv.org/abs/2611.02044) studies selective opacity decay. The proposed research contribution to test is using measured recovery after structural edits to decide whether further edits justify their time compared with continued fitting. Sampling, reset changes and kernel improvements are controls or engineering components. Novelty and speed gains remain unverified.
+
+### 2026-12-12 · A07 Stage 1 execution
+
+Stage 1 uses the Windows GTX 1660 SUPER from the uncapped A06 campaign. The initial scenes are Bonsai, Bicycle and Treehill. The protocol fixes seed 42, 30,000 loop iterations and the prepared official factor-2 indoor and factor-4 outdoor RGB inputs. Each method uses its native initializer, camera sampler and optimization schedule. The FastGS references use the scene-specific commands from the pinned release's `train_base.sh` and `train_big.sh`, with a CPU image cache to fit the 6 GB card. The official split measures the fixed methods. [A06 protocol](../results/a06_growth_repair_all9_uncapped/protocol.json) · [FastGS release](https://github.com/fastgs/FastGS/tree/44e02a5c1d5e9ed64d2ecd4af1cbba14ac92150f).
+
+The matched clock accumulates synchronized training wall time from the start of the loop through milestones at 1,000, 3,000, 7,000, 15,000, 20,001 and 30,000 iterations. It includes host work, data transfers, CUDA waits, density control and optimizer steps. Scene setup, compilation, validation rendering, scoring and exports are outside the clock. The reference also records its original CUDA event sum. Its upstream final iteration omits the optimizer update. The common scoring pass uses pinned Graphdeco PSNR, SSIM and VGG LPIPS on RGB8 renders and verifies each decoded target name, dimensions and hash against A06. [Stage 1 runner](../scripts/a07_stage1.py) · [Graphdeco evaluator](https://github.com/graphdeco-inria/gaussian-splatting/blob/54c035f7834b564019656c3e3fcc3646292f727d/metrics.py).
+
+Both FastGS extensions compiled for SM 7.5 after changing three CUDA-facing includes from the full PyTorch extension API to its type declarations. The separate FastGS checkout and build logs preserve that change and the preceding compiler attempts. WSL2 could not start because the host hypervisor was unavailable. The 20-iteration Bonsai FastGS smoke completed on native Windows with 37 rendered test views and 206,613 Gaussians. Its 2.06 seconds include warm-up effects and establish runtime compatibility only. [Build log](../results/a07_stage1_20261212/fastgs_build_headers.log) · [Windows patch](../results/a07_stage1_20261212/fastgs_windows_headers.patch) · [Smoke receipt](../results/a07_stage1_20261212/preflight4/bonsai_fastgs/completed.json).
+
+The common scorer verified all 37 Bonsai smoke target hashes. The existing A06 receipts give the following retrospective time course on the same physical GPU. These curves use the trainer's native metrics and the earlier clock.
+
+| Scene | A06 training (min) | Time after update 20,001 (min) | Late Δ PSNR (dB) | Late Δ SSIM | Late Δ native VGG LPIPS |
+|---|---:|---:|---:|---:|---:|
+| Bonsai | 26.10 | 7.93 | +0.6361 | +0.00368 | −0.00816 |
+| Bicycle | 39.43 | 14.95 | +0.2632 | +0.01221 | −0.01792 |
+| Treehill | 36.17 | 13.63 | −0.0094 | +0.00962 | −0.02271 |
+
+Treehill's final phase improved both structural and perceptual metrics while PSNR was nearly flat. Equal-scene mean runtime was 33.90 minutes across the three development scenes. [Archived time course](../results/a07_stage1_20261212/a06_archive_quality_vs_time.csv) · [Plot](../results/a07_stage1_20261212/a06_archive_quality_vs_time.png) · [Verified smoke scores](../results/a07_stage1_20261212/preflight4/quality_vs_time.csv).
+
+#### A06 GPU profile on Bonsai
+
+The 3,012-update profile replay retained the 30K learning-rate schedule, matched the archived initialization hash and matched all 3,012 sampled camera IDs. The replay had 449,723 live Gaussians at step 3,000, versus 449,708 in the archive. This is a timed sample of the current A06 pipeline with growth and reset work included. Each row covers 21 zero-based loop steps. CUDA activity sums include kernels and memory transfers, attributed to their scopes by launch correlation across threads. The profiler's raw per-scope aggregate misses substantial backward activity launched from PyTorch's autograd threads. [Bonsai component measurements](../results/a07_stage1_20261212/a06_prefix/bonsai_a06_profile/profile_components.csv) · [Raw trace around step 1,000](../results/a07_stage1_20261212/a06_prefix/bonsai_a06_profile/trace_00990.json) · [Raw trace around the reset](../results/a07_stage1_20261212/a06_prefix/bonsai_a06_profile/trace_02990.json).
+
+| A06 component | Steps 990–1,010 (GPU ms/update) | Steps 2,990–3,010 (GPU ms/update) |
+|---|---:|---:|
+| Backward | 30.18 | 25.54 |
+| Backward pixel blending, included above | 23.96 | 18.88 |
+| Residual and contributor attribution | 8.74 | 7.75 |
+| Forward | 7.58 | 7.42 |
+| Forward projection, included above | 0.15 | 0.23 |
+| Forward binning, sorting and offsets, included above | 1.61 | 1.47 |
+| Adam and schedulers | 6.21 | 8.49 |
+| Photometric and SSIM loss | 2.54 | 2.37 |
+| Input and transfer | 1.04 | 0.99 |
+| Growth, pruning and other strategy work | 0.74 | 1.02 |
+
+Backward accounted for 52.9% and 47.7% of recorded CUDA activity. Backward pixel blending alone accounted for 42.0% and 35.3%. Adam's share rose from 10.9% to 15.8% while the visible workload averaged approximately 1.05M and 0.96M Gaussian–tile pairs per update. The metrics scope spent a cumulative 700 ms and 586 ms in CUDA waits, chiefly where the host reads the loss. These waits overlap GPU work already recorded in other components. The early prefix used 1.45 GiB of peak reserved training memory. The two windows contain refinement or reset events and give those events more weight than a whole-run average. Mid- and late-phase traces remain part of the matched campaign. [Workload and trace data](../results/a07_stage1_20261212/a06_prefix/bonsai_a06_profile/profile.json) · [Prefix completion receipt](../results/a07_stage1_20261212/a06_prefix/bonsai_a06_profile/result.json).
+
+#### Matched batch
+
+The local 30K batch started with Bonsai FastGS at 12:31 ICT. Runs execute sequentially on the same GPU. The release uses the environment's fused SSIM build at `a7c48d6dd7ac6dc39a7958c7c4452e0b10418f38` for FastGS training. All three prepared scenes have centered pinhole intrinsics and retain the same COLMAP and RGB inputs. A06 and the references use their own renderer and optimizer implementations. [Batch protocol](../results/a07_stage1_20261212/matched/protocol.json) · [Progress receipts](../results/a07_stage1_20261212/matched/suite_progress.json).
+
+At the 15,000-iteration Bonsai checkpoint, FastGS used 446.70 seconds on the synchronized clock. The archive's A06 Bonsai run used 816.98 seconds under the earlier clock. The first three FastGS checkpoint receipts also matched all 37 archived A06 test-view names, resolutions and decoded target hashes. Endpoint timings and common quality scores come from the matched batch. [FastGS midpoint](../results/a07_stage1_20261212/matched/bonsai_fastgs/step_15000/snapshot.json) · [Archived A06 midpoint](../results/a06_growth_repair_all9_uncapped/runs/bonsai_a06_s42/stats/metrics_15000.json).
+
+Base FastGS completed 30,000 iterations on Bonsai in 832.25 seconds (13.87 minutes) of synchronized training wall time, with 277,238 Gaussians. The common scorer verified all 37 targets at each of six milestones. Final Graphdeco results were 32.2046 dB PSNR, 0.93807 SSIM and 0.21381 VGG LPIPS. The 3,000-iteration quality sample followed FastGS's scheduled opacity reset. The user then requested that the queue stop so they could launch FastGS themselves. The suite and its workers were stopped during Bonsai FastGS-Big. The fresh matched A06 replay, completed FastGS-Big endpoint and other scenes remained pending at the stop. [Verified scores](../results/a07_stage1_20261212/matched/quality_vs_time.csv) · [Bonsai completion receipt](../results/a07_stage1_20261212/matched/bonsai_fastgs/completed.json).
+
+The manual PowerShell launch reported `NameError: name 'scripts' is not defined` before Room started because its Python `-c` argument lost the string quotes. The runner now exposes a direct `--fastgs-all` option that schedules and scores nine base FastGS runs. Verified PowerShell argument parsing, all nine prepared local scene directories and corresponding presets, and the existing matched-suite dispatch without starting training. [Runner](../scripts/a07_stage1.py).
+
+#### User-run base FastGS benchmark on all nine scenes
+
+The user completed the nine base FastGS jobs in `fastgs_all999_20261212_125809`. All training and scoring processes returned zero. Each run reached 30,000 iterations at seed 42 with the pinned base preset and produced a final PLY. The audit checked 54 scoring receipts on the archived A06 GPU by UUID, with 246 distinct official test views and 1,476 target checks across six milestones. Each receipt agreed with the archived view names, dimensions and decoded RGB hashes and the pinned Graphdeco scorer. [Run protocol](../results/fastgs_all999_20261212_125809/protocol.json) · [Run receipts](../results/fastgs_all999_20261212_125809/suite_progress.json) · [Milestone scores](../results/fastgs_all999_20261212_125809/quality_vs_time.csv) · [Audit tool](../scripts/summarize_a07_stage1.py).
+
+| Method | Mean training min | Mean PSNR | Mean SSIM | Mean VGG LPIPS | Mean Gaussians |
+|---|---:|---:|---:|---:|---:|
+| Archived uncapped A06 | 32.57 | 27.4010 | 0.81596 | 0.22485 | 1,150,220 |
+| Base FastGS | 12.33 | 27.4749 | 0.79743 | 0.26126 | 381,297 |
+
+Equal-scene means use the same Graphdeco endpoint evaluator and target pixels. The ratio of mean wall times is 2.64× using A06's archive clock and the Stage 1 synchronized FastGS clock. Reaching 1.25× the measured mean base FastGS time sets a 15.41-minute A07 budget, requiring about 2.11× speedup from the archived A06 mean. Base FastGS uses 66.8% fewer Gaussians on average and improves PSNR by 0.074 dB while losing 0.01853 SSIM and adding 0.03642 VGG LPIPS. Its LPIPS is higher in all nine paired scenes. [Per-scene historical comparison](../results/a07_stage1_20261212/summary/fastgs_vs_archived_a06.csv).
+
+#### Stage 1 completion batch
+
+Started the remaining runs at 15:44 ICT using the same GTX 1660 SUPER. The batch reuses the user-run base FastGS trajectories and runs FastGS-Big, synchronized-clock A06 and a separate A06 profile on Bonsai, Bicycle and Treehill. The profile runs sample six windows spanning updates 990–28,009. Their wall times are outside the runtime comparison because profiling adds overhead. The batch protocol and progress receipts list each job and its scoring status. [Completion protocol](../results/a07_stage1_20261212/completion/protocol.json) · [Completion receipts](../results/a07_stage1_20261212/completion/suite_progress.json).
+
+At 15:51 ICT the user took over the remaining runs. Stopped the batch and its Bonsai FastGS-Big worker at approximately iteration 8,050 and verified no Stage 1 worker remained. The interrupted batch produced no valid endpoint. The runner now provides `--stage1-remaining` to start the three FastGS-Big runs, three matched-clock A06 runs and three separate A06 profiles in a fresh output directory, using the completed base folder for the final analysis. The audit regenerated the nine-scene base comparison and correctly rejected the interrupted completion folder when asked to require every run. Verified the new queue without starting training. [Interrupted log](../results/a07_stage1_20261212/completion/bonsai_fastgs_big.log) · [Runner](../scripts/a07_stage1.py) · [Audit tool](../scripts/summarize_a07_stage1.py).
+
+### 2026-12-12 · A07 Stage 1 closeout
+
+**Complete under the revised scope.** The user directed Stage 1 to close using existing runs. At 16:59 ICT, stopped their follow-up queue during Bicycle FastGS-Big at about iteration 11,190 and confirmed the workers had exited. The queue had already completed and scored Bonsai FastGS-Big and the synchronized-clock Bonsai A06 rerun. The closeout uses these two completed runs, the nine base FastGS runs from `fastgs_all999_20261212_125809`, the nine uncapped A06 archive runs and the two existing early Bonsai profile windows. No training was launched for this closeout. [Follow-up receipts](../results/a07_stage1_remaining_20261212_155304/suite_progress.json) · [Audit](../results/a07_stage1_20261212/closeout/audit.json).
+
+#### Nine-scene A06 and base FastGS comparison
+
+Both arms used seed 42, 30,000 iterations, the same physical GTX 1660 SUPER, and identical official test-view names, resolutions and decoded RGB. Endpoint scores use the pinned Graphdeco evaluator. The CPU-only audit decoded all 246 archived A06 target images and checked the saved PNG hashes for all 1,920 FastGS and matched Bonsai checkpoint comparisons against their scoring receipts. The nine-scene timing comparison uses the archived A06 clock and the synchronized FastGS clock. Both clocks exclude validation, and the A06 archive includes its in-loop checkpoint save. The Bonsai comparison below applies the same exclusion boundaries to both methods. [Per-scene data](../results/a07_stage1_20261212/closeout/fastgs_vs_archived_a06.csv) · [Nine-scene plot](../results/a07_stage1_20261212/closeout/all9_comparison.png).
+
+| Method | Mean training min ↓ | Mean PSNR ↑ | Mean SSIM ↑ | Mean VGG LPIPS ↓ | Mean Gaussians |
+|---|---:|---:|---:|---:|---:|
+| Archived uncapped A06 | 32.57 | 27.4010 | 0.81596 | 0.22485 | 1,150,220 |
+| Base FastGS | 12.33 | 27.4749 | 0.79743 | 0.26126 | 381,297 |
+
+FastGS was 1.95–3.81× faster by scene and 2.64× faster by the ratio of scene-average times. Its PSNR was higher in six scenes and its SSIM was higher in two. A06 had lower VGG LPIPS in all nine, with the largest FastGS penalties on Treehill (+0.0805), Bicycle (+0.0793) and Flowers (+0.0694). Treehill illustrates the tradeoff with +0.453 dB PSNR for FastGS alongside −0.0249 SSIM and +0.0805 LPIPS.
+
+#### Bonsai with the synchronized clock
+
+| Method | Training min ↓ | PSNR ↑ | SSIM ↑ | VGG LPIPS ↓ | Gaussians | Peak reserved GiB |
+|---|---:|---:|---:|---:|---:|---:|
+| A06 rerun | 28.29 | 31.0958 | 0.93376 | 0.21341 | 549,271 | 1.57 |
+| Base FastGS | 13.40 | 32.1612 | 0.93793 | 0.21392 | 275,568 | 1.74 |
+| FastGS-Big | 24.09 | 32.8323 | 0.94774 | 0.18447 | 830,766 | 4.47 |
+
+On Bonsai, FastGS was 2.11× faster than the synchronized-clock A06 rerun, with +1.065 dB PSNR and a +0.00052 LPIPS difference. FastGS-Big was 1.17× faster than A06 and led on all three metrics, with +1.736 dB PSNR and −0.02893 LPIPS. The six Graphdeco-scored checkpoints per method use the same 37 official views. The sharp quality drop in both FastGS curves is at the checkpoint immediately after the 3,000-iteration opacity reset. The synchronized A06 replay matched the archive initialization and all sampled camera IDs, while its quality and timing differed. Keep the original nine-scene archive intact and use the replay for the synchronized Bonsai comparison. [Bonsai runtime gaps](../results/a07_stage1_20261212/closeout/matched_runtime_gaps.csv) · [Bonsai curves](../results/a07_stage1_20261212/closeout/quality_vs_time.png) · [Common milestone scores](../results/a07_stage1_20261212/closeout/quality_vs_time.csv).
+
+#### Stage 1 outcome
+
+- [x] **Profile A06.** In the two early Bonsai windows, backward used 47.7–52.9% of recorded CUDA activity. Pixel blending within backward used 35.3–42.0% of total activity, the largest measured component. Projection, binning, forward rendering, residual attribution, Adam, loss, transfer and strategy work are broken out in the profile. The samples cover two early windows on one scene. [Component data](../results/a07_stage1_20261212/closeout/profile_by_window.csv).
+- [x] **Benchmark locally and freeze the comparison.** Base FastGS and archived A06 cover nine scenes. The synchronized FastGS-Big comparison covers Bonsai. No aggregate FastGS-Big speed or full-run component share is estimated from those samples. [Audit](../results/a07_stage1_20261212/closeout/audit.json).
+- [x] **Measure quality over elapsed time.** Use the common Graphdeco checkpoint curves on Bonsai and for base FastGS on all nine scenes. The A06 archive also has trajectories for all nine scenes using native intermediate metrics. Common evaluation across all nine is available at the 30,000-iteration endpoint. [Common curves](../results/a07_stage1_20261212/closeout/quality_vs_time.csv) · [Native A06 curves](../results/a07_stage1_20261212/closeout/a06_archive_native_quality_vs_time.csv).
+- [x] **Quantify the speed target.** The measured nine-scene base FastGS mean sets a 15.41-minute budget at 1.25× its runtime. That corresponds to about 2.11× speedup from the archived A06 mean. Use 0.81596 SSIM and 0.22485 LPIPS as the observed A06 quality reference when judging future speedups. The local FastGS-Big budget is 30.12 minutes on Bonsai only. Stage 1 closes with these measured bounds.
+
+### 2026-12-12 · A07 Step 2 late opacity reset and growth ablation
+
+- [x] **Audit the late A06 trajectory.** Verified population conservation for every archived growth event and reconciled the 15,000, 20,001 and 30,000-update Gaussian counts across all nine scenes. Across the 459 refinement events from loop index 15,000 through 20,000, A06 added 3,007,208 net contributions from splitting and duplication, removed 524,915 donors for recycling and pruned 1,970,970 Gaussians, for a net population increase of 511,323. The first refinement after each of the two resets, at loop indices 15,100 and 18,100, contributed 1,672,594 prunes (84.86%). Event ordering establishes the association. The archive contains final weights and aggregate event counts, so individual survival, counterfactual performance and recovery durations require a new fork. [Audit](../results/a07_stage2_archive_20261212/audit.json) · [Scene counts](../results/a07_stage2_archive_20261212/scene_churn.csv) · [Archived quality windows](../results/a07_stage2_archive_20261212/archived_quality_windows.csv).
+- [x] **Prepare the four-arm runner and verify it on CPU.** Create one shared prefix per scene with the original 30K learning-rate horizon. Fork after completing 15,000 updates, before loop index 15,000, and restore the same splats, Adam moments, scheduler, strategy state, random state, lineage and camera sequence into every branch. Cross late resets with late splits and recycling. Ordinary pruning stays on its 100-update cadence in all arms. Evidence scoring and scheduled evidence clearing stay aligned across the arms. Verified the archived source and prepared input file hashes for Bonsai, Bicycle and Treehill. CPU fixtures exercised the four switches, the real opacity clamp, row identity through split and removal, checkpoint restoration, and the recovery, survival and factorial report calculations. [Runner](../scripts/a07_stage2.py) · [Archive audit script](../scripts/audit_a07_stage2.py).
+- [x] **Freeze the measurement design.** Hold out every eighth official-training camera for development scoring and use two fixed optimization cameras for full-resolution probes, each with a 4 × 4 patch grid. The official test views are sealed for selection. Probe before refinement and immediately after it at loop indices 15,000, 15,300, 18,000 and 18,300. At reset steps, also probe between topology edits and the reset. Use edit-free samples at offsets −75, −50 and −25 to estimate ordinary fluctuation in RGB and spatial-gradient MSE. Sample recovery at 1, 10, 25, 50 and 90 further updates. Mark unresolved recovery as censored and label overlapping resets. Track survival of stable row identities in 500-update birth windows, with split-parent replacement, recycled donors and ordinary opacity or size prunes recorded as separate actions. Match branches at nominal 60-second intervals, reporting actual synchronized elapsed time at each sample, and compare at 30,000 updates. Include bookkeeping overhead in this clock and exclude probe renders, holdout scoring and checkpoint writes.
+- [x] **Run the shared prefix and four branches on Bonsai and interpret the results.** The user completed the seed-42 run. The closeout below covers equal-time and fixed-update quality, cohort survival, patch recovery and selected development renders. Bicycle and Treehill remain available for outdoor replication through `--scenes`.
+
+```powershell
+Set-Location 'D:\gsplat\gsplat'
+& .\.venv\Scripts\python.exe -u .\scripts\a07_stage2.py .\results\a07_stage2_bonsai --run
+```
+
+#### Bonsai checkpoint loading correction
+
+The user completed the Bonsai prefix in 792.18 seconds of synchronized training. Its receipt records 15,000 updates and 467,727 Gaussians. A0 failed before its first training update because the restricted PyTorch loader rejected NumPy `float64` values stored for scene scale and the means optimizer and scheduler. Scoped the load to allow that scalar representation while retaining restricted loading. The runner verifies the completed prefix against its original receipt and any branch against its registered configuration, camera order and development split. On resumption it preserves the original registration as `protocol_before_checkpoint_fix.json`, records both runner revisions, reuses the checkpoint and retries A0. The other arms follow in their original order. [Prefix receipt](../results/a07_stage2_bonsai/bonsai/prefix/completed.json) · [A0 failure log](../results/a07_stage2_bonsai/bonsai_a0.log) · [Runner](../scripts/a07_stage2.py).
+
+The read-only `--check` preflight passed against the actual Bonsai output. CPU verification restored the saved splats, all six Adam states, scheduler, lineage and RNG. A dry dispatch skipped the prefix and queued A0 through A3. The checkpoint SHA-256 matched its original receipt before the user resumed with the command above.
+
+#### Bonsai four-arm result
+
+The user resumed the run and finished all four arms through 30,000 updates on the same GTX 1660 SUPER. The CPU closeout verified the shared checkpoint SHA-256, identical post-fork camera sequences, and disjoint groups of 223 training, 32 development and 37 withheld official test images. It checked 2,048 paired development target entries across 64 branch evaluations, decoded all 128 endpoint PNG targets, and verified finite saved splats and unique row IDs in every final checkpoint. The four summary CSVs regenerated byte for byte from the run artifacts. [Registered protocol](../results/a07_stage2_bonsai/protocol.json) · [Shared prefix receipt](../results/a07_stage2_bonsai/bonsai/prefix/completed.json) · [Four-arm measurements](../results/a07_stage2_bonsai/comparisons.csv).
+
+The table uses native development-view metrics at 30,000 updates. Total synchronized training time includes the shared 13.20-minute prefix for each arm. The post-fork clock excludes probe renders, scoring and checkpoint writes.
+
+| Arm | Late resets | Late growth | Total min | PSNR ↑ | SSIM ↑ | VGG LPIPS ↓ | Live Gaussians |
+|---|---|---|---:|---:|---:|---:|---:|
+| A0 | On | On | 25.44 | 31.4498 | 0.93615 | 0.26662 | 469,035 |
+| A1 | Off | On | 26.43 | 31.4508 | 0.93484 | 0.26598 | 477,817 |
+| A2 | On | Off | 24.91 | 31.0989 | 0.93285 | 0.27440 | 384,639 |
+| A3 | Off | Off | 25.88 | 31.4971 | 0.93711 | 0.26524 | 457,543 |
+
+**Time to quality.** A3 won SSIM and VGG LPIPS at all 11 common elapsed samples from 60 to 660 seconds after the fork, and PSNR at eight. Its 25,000-update checkpoint was the first recorded A3 sample to exceed all three A0 endpoint means. It scored 31.5261 dB, 0.93713 SSIM and 0.26603 VGG LPIPS after 538.06 seconds of continuation, or 22.17 minutes including the prefix. A0's 30,000-update endpoint took 25.44 minutes, so A3 reached those scores in 12.85% less total training time on this run. At 30,000 updates A3 took 26.71 seconds longer than A0. A3 gained 0.0473 dB and 0.00096 SSIM and reduced VGG LPIPS by 0.00137, with 11,492 fewer live Gaussians. [Time curves](../results/a07_stage2_bonsai/bonsai_quality_vs_time.png) · [Factorial contrasts](../results/a07_stage2_bonsai/factorial_effects.csv).
+
+**Reset and growth interaction.** The evaluation immediately after the reset at loop index 18,000 measured about 20.7–20.9 dB lower PSNR than the corresponding reset-off branches. Across the four active reset events (two each in A0 and A2), all 128 patch-event observations exceeded the pre-edit noise envelope. Of these, 110 had no sampled recovery of both RGB and gradient error through 90 updates. The sampled topology edits exceeded their noise envelope in 23 of 512 patch-event observations across the four arms. At 30,000 updates, growth improved PSNR by 0.351 dB with resets active and lowered it by 0.046 dB with resets off, an interaction of 0.397 dB in this run. A2, which kept the resets and disabled growth, reached the endpoint fastest and had the weakest quality on all three means. [Patch recovery](../results/a07_stage2_bonsai/patch_recovery.csv) · [Factorial contrasts](../results/a07_stage2_bonsai/factorial_effects.csv).
+
+**Pruning and survival.** A0 pruned 97,892 Gaussians, with 81,246 pruned in the first refinement after the two resets. A3 pruned 10,184 in total while keeping the same pruning cadence. A0 retained 345,065 of 467,727 fork identities and 123,970 of 205,454 post-fork births. A1 retained 406,939 fork identities and 70,878 of 96,358 post-fork births. A2 and A3 created no late identities and retained 384,639 and 457,543 fork identities, respectively. The lineage ledger tracks split-parent replacements and recycled donors separately from ordinary prunes. [Cohort survival](../results/a07_stage2_bonsai/cohort_survival.csv) · [A0 event ledger](../results/a07_stage2_bonsai/bonsai/a0/lineage.csv) · [A3 event ledger](../results/a07_stage2_bonsai/bonsai/a3/lineage.csv).
+
+**Render review.** At the endpoint A3 improved on A0 in 24 of 32 views by PSNR, 29 by SSIM and 28 by VGG LPIPS. The selected views show a visible haze over the lower scene in A1 on DSCF5684, where A1 lost 1.26 dB and 0.0657 SSIM versus A0. A3's largest per-view PSNR loss was 0.357 dB on DSCF5767. The flowers and table edges look broadly comparable between A0 and A3 in the five reviewed views. This visual check covers selected held-out renders. [Render panel](../results/a07_stage2_bonsai/bonsai_endpoint_render_review.png) · [A3 per-view scores](../results/a07_stage2_bonsai/bonsai/a3/stats/views_30000.csv).
+
+**Step 2 decision.** Use A3 as the Bonsai fixed control for Step 3 alongside A0. Any recovery-driven scheduler needs to improve on A3 at matched elapsed times after including the scheduler's own overhead. Keep the 25,000-update result as an observed time-to-quality point from this trajectory. The result covers one development scene and seed on one GPU, with a single timing observation per arm. Bicycle, Treehill, repeated timing and official-test validation remain open. No additional training was launched for the closeout.
+
+### A07 Stage 3 — adaptive Bonsai pilot (2026-12-12)
+
+- [x] Implement RGB and image-gradient learning progress, regional cost estimates, Grow, Optimize, Rest, exploration and full-frame refresh. [Controller and scorer](../scripts/a07_stage3.py)
+- [x] Check the actual fork, projection mapping, temporary topology, recovery bookkeeping, crop alignment and scoring with saved controls.
+- [x] Run one adaptive continuation and compare against A0 (A06), A1 (growth without resets) and A3 (fixed cutoff) after controller costs. The Bonsai pilot is complete. Consistent improvement over A3 remains unproven.
+
+**Evidence for the policy.** Among 128 A1 topology patch observations, 123 stayed inside the noise envelope immediately, one recovered by +50 and four had yet to recover by +50. Three of those four came from the same edit at 15,300. For those four, the median A1 gain from +50 to +90 minus the paired A3 gain, divided by A1 error at +50, was +6.78% for RGB and +0.14% for gradients. The sample is too small to establish whether delayed recovery predicts poor returns. The pilot uses an additional progress check before pausing growth. [Stage 2 recovery labels](../results/a07_stage2_bonsai/patch_recovery.csv) · [A1 observations](../results/a07_stage2_bonsai/bonsai/a1/probes.csv) · [A3 observations](../results/a07_stage2_bonsai/bonsai/a3/probes.csv)
+
+**Growth phase.** Restore the seed-42 15K prefix, including Adam and RNG state. Disable late opacity resets. At all 51 edit opportunities through index 20,000, measure two fixed fit cameras on a 4 × 4 grid before and after the edit and at +25, +50 and +90. The noise allowance is the range of the previous three edit-free measurements per metric, initialized from the prefix. Record the first sampled return of both errors within that allowance, including elapsed seconds. Blank recovery times indicate censoring at +90. The mean fractional error reduction divided by relative projected tile intersections estimates improvement per unit work. The cost proxy assigns intersections to projected centers and can include occluded splats.
+
+Grow allows A06-eligible parents in either camera's above-average error patches with at most median utility. Patches still damaged through +90 with nonpositive +50 to +90 utility lose their ordinary growth vote for the next opportunity. Optimize continues fitting. Rotating one-in-ten patch and stable-ID exploration permits retries and covers parents outside the two views. The A06 ranking, Long-Axis Split and ordinary pruning remain active. Decisions describe permission to grow, with realized additions in growth.json.
+
+**Rest phase.** After the last edit, compare consecutive full observations for each fit camera using two vertical halves. When only one half has positive utility, render that half with six pixels of seam context on the next visit, shifting the principal point before rasterization. Restore the full image on the following visit. Use dense frames from index 29,000 onward. This pilot changes sampling weights and combines two interventions. Attribution to either mechanism requires separate ablations.
+
+**Verification.** The GPU check restored 467,727 Gaussians. On the saved pre-update evidence, the gate admitted 365 of 1,501 eligible parents. A disposable edit exercised split, prune and the next mask. The check caught and fixed the patch-by-horizon transpose in recovery logging. Left and right crop RGB mean absolute errors versus the dense render were 0.00001468 and 0.00000025. A temporary A3 replay exercised 48 scorer comparisons and returned zero A3 self-deltas. These checks took zero optimizer steps.
+
+**User-run command** from the repository root
+
+```powershell
+& .\.venv\Scripts\python.exe -u .\scripts\a07_stage3.py .\results\a07_stage3_bonsai --run
+```
+
+The launcher writes adaptive.log and automatically produces quality.csv and adaptive_minus_control.csv. It checks the same 32 development targets at each evaluation. Compare common 60-second targets using actual elapsed times, plus 18,001, 20,001, 25,000 and 30,000 updates. All scheduling probes, bookkeeping and crops count toward the continuation clock. Total minutes include the shared prefix. Require evidence of improvement over A3 at matched time across PSNR, SSIM and VGG LPIPS before advancing. The single-scene pilot cannot establish generalization.
+
+### Stage 3 Bonsai result — 2026-12-12
+
+**Decision.** Keep A3 as the fixed reference. The combined policy improved time and perceptual quality at 30K, but showed inconsistent quality gains at matched time. In 11 common samples from 60 to 660 seconds, adaptive won PSNR, SSIM and VGG LPIPS respectively 9/11, 11/11 and 11/11 against A0, 8/11, 10/11 and 11/11 against A1, and 2/11, 3/11 and 7/11 against A3. It beat A3 on all three at 180 and 660 seconds. Mean adaptive minus A3 differences were −0.06877 dB, −0.000147 SSIM and −0.000014 VGG LPIPS. These are correlated samples from one seed and timing run. [Curves](../results/a07_stage3_bonsai/quality_vs_time.png) · [Paired differences](../results/a07_stage3_bonsai/adaptive_minus_control.csv)
+
+| 30K schedule | Total min | PSNR ↑ | SSIM ↑ | VGG LPIPS ↓ | Live |
+|---|---:|---:|---:|---:|---:|
+| A0 | 25.44 | 31.4498 | 0.93615 | 0.26662 | 469,035 |
+| A1 | 26.43 | 31.4508 | 0.93484 | 0.26598 | 477,817 |
+| A3 | 25.88 | 31.4971 | 0.93711 | 0.26524 | 457,543 |
+| Adaptive | 24.89 | 31.4861 | 0.93730 | 0.26461 | 467,735 |
+
+**Time to quality.** Adaptive saved 59.36 seconds versus A3 at 30K, or 3.82% including the shared prefix. It won on 15/32, 19/32 and 28/32 paired views respectively. At 25K (21.31 minutes) it first exceeded the three A0 final means. At 29,070 updates (24.21 minutes) it exceeded the A3 endpoint means with 31.5447 dB, 0.93752 SSIM and 0.26465 LPIPS, 6.48% earlier. Only this sampled point cleared all three A3 endpoint means. Selecting it retrospectively provides no validated stopping rule. [Scores](../results/a07_stage3_bonsai/quality.csv)
+
+**Mechanism audit.** Replayed all 1,632 patch decisions from saved pre-edit errors, utility, pause and exploration flags. Of 460 Grow and 1,172 Optimize votes, only one vote at index 18,800 changed when removing the pause condition while holding observed evidence fixed. Eight flags were active, two coincided with exploration and five already failed ordinary growth criteria. Of 32 damaged observations, 21 recovered by +90 and 11 were censored. This replay cannot determine whether a different parent would have been selected. The growth ledger reconciles 467,727 + 15,781 − 4,795 recycled donors − 10,978 prunes = 467,735. Rest cropped 2,133 of 8,999 eligible visits, skipping 11.76% of nominal pixels in that interval. Camera order checks confirmed full refresh after partial visits. The combined run cannot isolate the source of the speed gain. The next informative control is A3 with Rest alone. [Decisions](../results/a07_stage3_bonsai/adaptive/decisions.csv) · [Rest ledger](../results/a07_stage3_bonsai/adaptive/rest.csv)
+
+**Verification.** Scoring succeeded against the registered fork, camera sequence, split, 32 paired target hashes and per-view metric means. The final CPU-loaded checkpoint has 467,735 unique IDs and finite splat tensors at index 29,999. No additional training was launched.
+
+### Stage 3B — Bonsai A3 with regional Rest only, 2026-12-12
+
+**Implemented and checked. Training pending.** The Stage 3 recovery pause changed one observed patch vote. To isolate regional scheduling, [the new runner](../scripts/a07_stage3b.py) restores the same seed-42 15K fork and keeps A3 ordinary pruning, with growth, recycling and opacity resets disabled. It retains A3 off-clock diagnostics on full frames. Diagnostic cameras bypass the sampler. Rest uses the original on-clock progress and tile cost estimates at indices 20,001 through 28,999 with forced full refresh after each crop and full final polish. The 20,001-update evaluation has no resumable optimizer state, so this experiment requires one 15K continuation. Existing results remain unchanged.
+
+Run from the repository root in PowerShell.
+
+```powershell
+& .\.venv\Scripts\python.exe -u .\scripts\a07_stage3b.py .\results\a07_stage3b_bonsai --run
+```
+
+The launcher logs to rest.log and scores against A0, A1, A3 and the combined Stage 3 run. Check quality.csv and rest_minus_control.csv at common elapsed targets and fixed updates using the same 32 development targets. Use intervals.csv to distinguish timing differences before Rest from time and quality changes between updates 20,001 and 30,000. Compare primarily to A3. A single timing cannot establish a repeatable advantage.
+
+**Checks.** GPU --check restored the fork, verified sampler isolation across 32 diagnostic patches, zero progress on repeated input, crop alignment (RGB MAE 0.00000025 and 0.00001468) and full refresh. Replayed 6,472 decisions including 2,133 partial visits from the original adaptive ledger. Injected invalid crop and missing refresh were rejected. A temporary scorer fixture using A3 as its own candidate produced zero paired metric differences. These are software checks only. No optimizer updates or new performance results.
+
+### Stage 3B Bonsai result — 2026-12-12
+
+**Decision.** The rerun completed. Keep A3 as the control for Stage 4 profiling. Rest alone preserved similar endpoint means but did not demonstrate a consistent quality advantage at equal time. The timing gap was present before Rest activated.
+
+| Schedule | Total minutes including prefix | PSNR ↑ | SSIM ↑ | VGG LPIPS ↓ | Live |
+|---|---:|---:|---:|---:|---:|
+| A3 | 25.884 | 31.49711 | 0.937115 | 0.265243 | 457,543 |
+| Stage 3 combined | 24.895 | 31.48614 | 0.937297 | 0.264612 | 467,735 |
+| Stage 3B A3 + Rest | 24.677 | 31.48987 | 0.937236 | 0.265251 | 457,536 |
+
+At 30K Rest won 17/32 PSNR, 26/32 SSIM and 12/32 VGG LPIPS view pairs against A3. Across 11 common elapsed targets it won 5, 5 and 4 times respectively. Of three joint wins, 180 and 240 seconds preceded Rest. Only 660 seconds won all three among seven comparisons from 300 through 660 seconds. At that point (29,400 updates, 24.206 total minutes) 31.59276 / 0.937768 / 0.265003 also beat A3's final means. This was the only recorded such point and cannot validate early stopping. Against combined Stage 3 the respective win counts were 10, 7 and 5 of 11. [Quality](../results/a07_stage3b_bonsai/quality.csv) · [Differences](../results/a07_stage3b_bonsai/rest_minus_control.csv)
+
+The observed saving of 72.41 seconds (4.66% including prefix) includes 29.88 seconds before activation. Relative to A3, time through 20,001 after the fork was 10.43% lower (256.63 vs 286.51 s). The remaining interval including polish was 8.97% lower (431.82 vs 474.35 s). The smaller proportional gap after activation provides no clear evidence of acceleration attributable to cropping. Use interleaved dense and cropped timings at identical state and cameras for the next engineering check. One Bonsai seed and one run per condition. [Intervals](../results/a07_stage3b_bonsai/intervals.csv)
+
+**Verification.** Score-only replay passed registered fork, split, camera order, topology schedule, paired 32-view targets and metric checks. Verified 6,455 decisions including 2,171 partial visits and refresh behavior. CPU checkpoint at index 29,999 has 457,536 unique IDs and finite splats. No training launched during analysis.
+
+### Stage 3C — paired Bonsai controller revision, 2026-12-12
+
+**Status.** Implemented [the paired runner](../scripts/a07_stage3c.py) and completed checks with zero optimizer updates. Training and the quality-per-second decision are pending. Stage 3B's aggregate time advantage was already present before Rest. This comparison starts all three clocks at the same post-pruning state and measures the extra work of the regional controller inside its own clock.
+
+**Controller.** Keep A3 from the existing 15,000-update fork through 20,001, with ordinary pruning, no resets or growth. After that, use two initial full observations per training camera. On full views measure RGB MSE, residual gradient MSE and tile intersections via differences of rasterizer tile offsets for four quadrants. Tile counts approximate work and do not measure GPU time directly. Smooth relative gain with 0.5 history weight after clipping the two-metric mean to ±0.25. Rank horizontal and vertical halves using residual difficulty times (1 + 2 × smoothed gain), divided by (0.5 + 0.5 × relative tile cost). Render the highest scoring half first and the complement next, with 16 pixels of context on each side of a tile-aligned seam. Refresh the entire camera on its following visit. A quadrant with both errors up more than 15% triggers a full view instead. Final 1,000 updates use full frames. Policy inputs exclude development and test data. This tests scheduling after structural edits have ended. It does not validate the earlier growth pause.
+
+**Controls and clocks.** Save a resumable 20,001-update bridge, then run three 9,999-update continuations. Dense uses A3 rates. Cool uses dense frames and a cosine taper from 100% to 20% for all non-position learning rates, motivated by fluctuating late quality. Regional uses the identical taper and adds the coverage policy. Position learning rates follow the original exponential schedule. Thresholds and taper are experimental choices. The paired loop uses the same cached camera sequence, loss, Adam state initialization and renderer for all arms. It omits inactive topology bookkeeping and uses direct dataset reads, so use the new dense control for timing. Cycle through all six orders seven times across 42 matched blocks. Exclude state swapping, evaluation and checkpoint writing. Include image access, rendering, policy overhead, loss, backward and optimizer work. Report total minutes by adding the shared 15K prefix and bridge once per arm. Shared process peak memory cannot establish independent per-arm memory requirements.
+
+**Decision before training.** For each comparison require a shorter suffix, more than 21 faster paired blocks and simultaneous PSNR, SSIM and VGG LPIPS wins at a strict majority of at least three common 60-second suffix targets. Require Regional to pass against both Dense and Cool to credit regional scheduling. Inspect 25K and 30K quality separately. If Cool alone wins, retain it as the simpler candidate. A single scene and seed are exploratory. A fixed crop schedule remains an additional ablation before attributing any gain specifically to utility ranking.
+
+**Verification.** Two interleaved fixed-state checks on the GTX 1660 SUPER used two warmup cameras followed by 12 matched training cameras. At the 15K checkpoint each camera repeated three dense passes versus two complementary crops plus a refresh with unchanged parameters. All 12 pairs favored the crop cycle in each check. First medians were 120.75 vs 89.25 ms. [Final probe](../results/a07_stage3c_bonsai/probe.csv) medians were 120.38 vs 89.85 ms (25.4% lower). These include transfer, forward, loss, backward, gradient clearing and regional logic on cached input, excluding decoding and Adam. The synthetic stationary history does not measure the prevalence of recovery visits during learning. Maximum crop RGB MAE across four directions on the alignment camera was 0.00000322. Gradients were finite. Temporary checkpoint serialization and loading, separate parameter and Adam moment storage, and two three-arm dry blocks passed with unchanged weights. A temporary scoring fixture replayed 9,999 camera decisions, rejected an altered side, confirmed the damage fallback and correctly failed identical controls. No benchmark results were generated by the fixture.
+
+Run once from the repository root. The launcher reuses a completed bridge on retry and scores completed branches automatically. An interruption within the paired phase restarts the three suffixes together. Outputs include paired.log, quality.csv, differences.csv, summary.json and paired/blocks.csv.
+
+```powershell
+& .\.venv\Scripts\python.exe -u .\scripts\a07_stage3c.py .\results\a07_stage3c_bonsai --run
+```
+
+### 2026-12-12 — Stage 3C Bonsai rerun and decision
+
+**The controller missed its gate.** Replayed the user's completed run with `scripts/a07_stage3c.py results/a07_stage3c_bonsai --score`. Cool is the strongest quality control. Regional reduced training time and improved the 30K endpoint versus Dense, but never beat Cool on all three measures together at a shared time. Keep the taper and replace the crop. [Matched-time chart](../results/a07_stage3c_bonsai/matched_time.png) · [Quality](../results/a07_stage3c_bonsai/quality.csv) · [Differences](../results/a07_stage3c_bonsai/differences.csv) · [Gate](../results/a07_stage3c_bonsai/summary.json)
+
+| 30K model | Last 9,999 updates (s) | Total (min) | PSNR ↑ | SSIM ↑ | VGG LPIPS ↓ |
+|---|---:|---:|---:|---:|---:|
+| Dense | 441.18 | 24.835 | 31.51037 | 0.937155 | 0.265165 |
+| Cool | 443.19 | 24.869 | 31.70509 | 0.938602 | 0.263762 |
+| Regional | 354.08 | 23.384 | 31.67618 | 0.938386 | 0.264245 |
+
+The first 20,001 updates took 1,048.95 s including the shared prefix. Regional saved 19.74% on the suffix and 5.85% overall versus Dense, with 39/42 faster blocks and 2/5 joint quality wins. It saved 20.11% on the suffix and 5.97% overall versus Cool, with 41/42 faster blocks and 0/5 joint wins. The time advantage occurred at all three block positions and was already present through the last entire block before polish (304.35 vs 385.02 s against Cool). Cool beat Dense on quality 7/7 times but took 2.01 s longer and won only 10/42 timing blocks. No comparison met every gate.
+
+Regional minus Cool averaged −0.09094 dB, −0.000595 SSIM and +0.000515 VGG LPIPS across five targets. At 30K the differences narrowed to −0.02890 dB, −0.000216 and +0.000483. Regional beat Cool on 6, 1 and 2 of 32 paired endpoint views respectively, with zero joint wins. Versus Dense it won 22, 26 and 27 views with 19 joint wins. Cool beat Dense on 22, 28 and 30 views with 21 joint wins. Per-view counts come from the final paired development CSVs. All three final checkpoints were inspected on CPU at index 29,999 with finite parameters, identical birth arrays and the same 457,547 unique IDs. Verified the registered bridge, split, camera order, 126 block records, checkpoint hashes, view hashes, metrics and 9,999 decisions. Regional skipped 28.26% of pixels across 2,903 priority and 2,896 complementary visits, with 3,195 refreshes, only five damage fallbacks and 1,000 polish visits. These are native Bonsai development results on seed 42. They do not establish performance on the official benchmark.
+
+### 2026-12-12 — Stage 3D interlaced sampling and adaptive full-frame corrections
+
+**Implemented, training pending.** [Runner](../scripts/a07_stage3d.py) · [CPU regressions](../scripts/test_a07_stage3d.py). Reuse the verified 20,001-update Stage 3C bridge including all six Adam states and the position scheduler. The same 9,999 camera IDs, taper and fixed topology apply to three fresh continuations. Use native 32-view development evaluation only. Reserve the 37 test views. This is a test of allocation after structural edits have stopped.
+
+- **Cool** uses full images. **Fixed** and **Adaptive** rotate through the four native pixel positions of each 2×2 cell on sampled visits. Halve the first two intrinsics rows and offset each principal coordinate by +0.25 or −0.25 according to the phase. Quarter the projected blur variance from 0.3 to 0.075. Preserve odd image edges by slicing the actual target pixels. This reduces the rendered image before blending and backward. The sampled SSIM window spans a wider physical area, so aligned pixels alone cannot guarantee equivalent optimization.
+- **Coverage.** Use 69 full warmup views to reach an epoch boundary, then seven cycles of six complete epochs of 223 cameras, followed by 564 full polish updates. In each cycle use one full anchor epoch, three sampled epochs and two mixed epochs. Each mixed epoch assigns 111 full corrections. Both schedules have exactly 6,251 sampled visits and 3,748 full visits. Fixed shuffles a camera list deterministically for each mixed epoch. Adaptive ranks cameras from the last full observations of four quadrants. This changes which cameras receive full detail while retaining the field of view on every visit.
+- **Ranking.** Divide summed residual gradient MSE by summed RGB MSE and the square root of one plus total Gaussian–tile intersections. Before summing, weight each quadrant's gradient MSE by one plus a capped progress or damage bonus. Average the two relative error reductions, double the magnitude for deterioration and cap the bonus at 0.5. The first observation has no bonus. The bonus has no separate validation yet. Controller inputs come from training views only.
+- **Averaging and timing.** Maintain an exponential moving average (EMA) every eight updates with 64-update half-life, including the final partial interval. It never feeds back into Adam. Compare all three EMA outputs as primary and report all raw comparisons separately at 60-second intervals, 25K and 30K. Averaging and scheduling are timed. State transfers, evaluation and output writes are excluded. Store inactive branches on CPU to protect GPU headroom. Rotate the order of 42 paired blocks, with 14 occurrences per position per arm. To credit Adaptive, require a shorter suffix, more than 21 faster blocks and simultaneous PSNR, SSIM and VGG LPIPS wins at a strict majority of at least three common time targets against both Cool and Fixed. Check Fixed versus Cool separately to distinguish sampling gains from adaptive ranking. Inspect raw results and final quality for regressions. A successful pilot still requires replication.
+
+**Screen before training.** Compared two phase offsets on the frozen bridge for each of the 223 training cameras. The [initial priority](../results/a07_stage3d_bonsai/probe_initial.csv) used absolute residual difficulty, which assigned full corrections to the half with *better* gradient agreement (mean cosine 0.96608 vs 0.96035). Used 112 even camera IDs to compare proxies for disagreement, defined as one minus the mean cosine across the six parameter groups. The rank correlation was −0.454 for initial priority and +0.575 for relative edge energy divided by square-root cost. On the 111 odd training IDs the revised score gave +0.500 and mean disagreement of 0.04027 vs 0.03359 in the higher and lower groups. This exploratory split followed the initial pooled diagnostic. These numbers only test the first-observation score at one frozen model.
+
+On the [second phase offset](../results/a07_stage3d_bonsai/probe.csv), the revised score correlated +0.525 with disagreement over 223 cameras. Mean disagreement was 0.04007 in the higher-priority half versus 0.03331 in the other half. The sampled pass was faster in 223/223 pairs with medians 18.50 vs 36.73 ms. These timings include cached host transfer, forward, loss and backward, excluding optimizer updates and scheduling. Maximum per-camera mean absolute pixel discrepancy was 0.00000122. On the paired 12-camera crop subset the medians were 36.38 ms full, 21.78 ms cropped and 18.89 ms interlaced. Median position gradient cosine versus full was 0.659 for cropping and 0.871 for interlacing. This is signal preservation evidence only.
+
+**Verification.** Five CPU tests passed covering coverage and altered-phase rejection, high-cost and damage responses, timing balance, the strict joint-win gate, pixel-center geometry on odd sizes and EMA. A temporary end-to-end scoring fixture using tied Stage 3C measurements and the actual camera order failed the advancement gate as intended and rejected a modified checkpoint. Two GPU dry blocks loaded and swapped all branches without optimizer updates. Both evaluation paths reproduced the bridge scores of 30.96955 dB / 0.934525 / 0.269677. Compilation and log whitespace checks passed. No training launched by the assistant.
+
+Run from the repository root. The launcher registers the protocol, logs to paired.log and scores automatically. If interrupted before paired/completed.json it archives the partial paired directory and restarts all three continuations together. A completed run can be rescored with --score.
+
+```powershell
+& .\.venv\Scripts\python.exe -u .\scripts\a07_stage3d.py .\results\a07_stage3d_bonsai --run
+```
+
+### 2026-12-12 — Stage 3D verdict and failure analysis
+
+**Fixed passed the Bonsai pilot against Cool. Adaptive failed against both controls.** Keep Fixed as the working speed baseline. Retire this ranking rule. [Registered scoring](../results/a07_stage3d_bonsai/summary.json) · [Paired differences](../results/a07_stage3d_bonsai/differences.csv) · [Diagnostic figure](../results/a07_stage3d_bonsai/diagnosis.png).
+
+| 30K EMA | Last 9,999 updates (s) | Total (min) | PSNR ↑ | SSIM ↑ | VGG LPIPS ↓ |
+|---|---:|---:|---:|---:|---:|
+| Cool | 439.699 | 24.811 | 31.73484 | 0.938804 | 0.263559 |
+| Fixed | 323.467 | 22.874 | 31.75990 | 0.938669 | 0.263022 |
+| Adaptive | 329.064 | 22.967 | 31.76258 | 0.938670 | 0.262996 |
+
+The user completed training. Re-ran the frozen scorer with --score. The registration, bridge, 126 timing rows, saved decisions, development target hashes, checkpoint hashes and metrics passed. The [audit](../scripts/audit_a07_stage3d.py) checked all six endpoints at index 29,999 on CPU. The six parameter groups were finite with 457,547 unique IDs and birth arrays matching the bridge. The first 20,001 steps contributed 1,048.95 s. These are 32 native development views on Bonsai seed 42. The official 37 test views were withheld. No conclusions about the nine-scene Graphdeco benchmark follow.
+
+| Primary EMA comparison | Suffix saved | Total saved | Faster blocks | Joint wins at 60, 120, 180, 240, 300 s | Verdict |
+|---|---:|---:|---:|---|---|
+| Fixed vs Cool | 26.43% | 7.81% | 40/42 | 60, 180, 240 | Pass |
+| Adaptive vs Cool | 25.16% | 7.43% | 38/42 | 60, 180 | Fail |
+| Adaptive vs Fixed | −1.73% | −0.41% | 6/42 | None | Fail |
+
+Adaptive beat Cool on PSNR and VGG LPIPS at all five targets. SSIM missed by 0.000218, 0.000032 and 0.000009 at 120, 240 and 300 s. Relative to Fixed, Adaptive averaged −0.00283 dB, −0.000057 SSIM and +0.000044 LPIPS across matched times. At 30K its small aggregate lead (+0.00268 dB, +0.000001 SSIM, −0.000026 LPIPS) included only 3/32 joint view wins, with 21/14/17 wins separately. Fixed beat Cool on 28/7/25 endpoint views, Adaptive on 28/4/25. The raw comparisons each won 4/5 vs Cool and Adaptive won 2/5 vs Fixed. The EMA primary and strict thresholds stand.
+
+**Why ranking failed.** Both sampling arms paid for 6,251 interlaced and 3,748 full visits. Adaptive reassigned 766 of the 1,554 optional corrections. It had no mechanism to remove a visit. It also calculated four quadrant statistics and called stats.tolist() after backward 3,115 times. Across the 42 paired blocks, fitting Adaptive minus Fixed milliseconds with an intercept, number of evidence reads and difference in full visit counts gave −0.014 ms per block, +1.80 ms per evidence read and +19.10 ms per extra full visit. The 5.60 s overhead is consistent with scoring and synchronization. This regression cannot separate those costs from differences in which cameras were rendered. Adaptive was slower at all three block positions in aggregate.
+
+The rank correlation of the initial priority with each of seven anchor rankings without the progress bonus was 0.939–0.953. The correlation between total corrections and initial RGB MSE was −0.766. Of 223 cameras, 95 received all 14 optional corrections and 90 received zero, despite universal anchor coverage. Fixed gave every camera 2–12. The ratio favored views with relatively small RGB error, and the progress term rarely changed which half received the budget.
+
+**Frozen endpoint check.** Rendered all three EMA endpoints at native resolution on [223 fitting cameras](../results/a07_stage3d_bonsai/fitting_views.csv) without updates. The Spearman correlation between extra corrections and Adaptive minus Fixed SSIM was +0.837, versus −0.845 for residual edge MSE and −0.330 for PSNR. Mean SSIM differences were +0.000067 for the 95 always selected and −0.000071 for the 90 never selected. This is an association across cameras with shared Gaussians. Fixed lost SSIM to Cool on 209/223 training cameras and Adaptive lost on 216/223. The widespread deficit motivates testing how much of the structural loss uses native neighbors.
+
+### 2026-12-12 — Stage 3E balanced coverage and native SSIM weighting
+
+**Implemented and preflighted. Training pending.** [Runner](../scripts/a07_stage3e.py) · [Frozen probe](../scripts/probe_a07_stage3e.py) · [CPU tests](../scripts/test_a07_stage3e.py). Follow the plan's fallback to a simpler schedule. Stage 3E tests a fixed policy and cannot establish successful adaptive control. It combines a new coverage schedule with a loss change. Separating their effects would require a matched uniform-weight ablation.
+
+- Resume all three continuations from the same 20,001-step bridge. Precompute schedules for all three arms. Repeat Cool and Fixed in the same 42 paired blocks so local clock drift cannot give a new candidate credit against archived times. Retain the camera order, optimizer states, taper, EMA, timing boundaries and evaluation splits. The schedules and weights are replayed during scoring.
+- **Balanced** starts with 69 full visits, runs eight five-epoch cycles and finishes with 1,010 full visits. Stagger anchors by camera index modulo five. Each cycle gives every camera one native anchor and one visit to each of the four pixel phases. Use SSIM weight 0.40 for the anchor and 0.15 for each sampled visit, averaging 0.20. Outside cycles retain 0.20. This yields 7,136 sampled and 2,863 full visits, 885 fewer full visits than Fixed. The final full-resolution polish is longer. There is no ranking or per-camera evidence transfer.
+- **Rationale.** Interlacing preserves pixel centers but doubles the spacing between samples inside SSIM. The four L1 phases nearly reproduce the native L1 gradient in aggregate. Moving some SSIM weight to the anchor reduces reliance on the wider footprint. With the bridge frozen, measured native and four-phase mean gradients separately for L1 and D-SSIM over every third training ID (75 cameras × six parameter groups). An initial two-backward probe encountered a saved-buffer version error. The corrected probe re-renders each loss independently. [Gradient dot products](../results/a07_stage3e_probe/gradient_basis.csv) are row-major in the order native L1, native D-SSIM, sampled L1, sampled D-SSIM.
+- Compared with the native 0.80/0.20 gradient, mean relative L2 error of the five-visit average fell from 0.11606 with uniform weights to 0.08704 with Balanced. Mean cosine rose from 0.99311 to 0.99610. The idealized Stage 3D Fixed mixture using overall visit proportions gives 0.09069 error, versus 0.07765 for Balanced with warmup and polish included. These averages assume constant weights of the model and evenly represented phases. They do not simulate sequential Adam updates. In the exploratory weight sweep stronger anchor weights reduced cycle bias further but amplified single-update gradients. At 0.40 the 95th percentile anchor norm ratio was 1.64× native, rising to 2.33× at 0.60. Chose 0.40 as a compromise.
+- **Decision rule.** Require a shorter suffix, more than 21/42 faster blocks, and joint EMA PSNR, SSIM and VGG LPIPS wins at a strict majority of at least three common elapsed targets against both Cool and Fixed. Report raw and final metrics separately. If Balanced fails, retain Fixed as the observed pilot winner and prioritize profiling earlier training. The shared 20,001 steps alone take 17.48 min on this scene.
+- **Verification.** Ten Stage 3D/3E CPU tests passed. Verified all phase weights, control replay, coverage, block ordering, tie and quality rejection. Two GPU dry blocks covered the three branches, every phase, anchor and polish. No parameters or Adam steps changed. Raw and EMA reproduced 30.96955 / 0.934525 / 0.269677 on the bridge. A temporary scoring fixture tied all three branches using archived Fixed measurements and failed the gate. Altered loss weight and checkpoint fixtures were rejected. No training started by the assistant.
+
+Run from the repository root. The command registers the protocol, logs to paired.log and scores automatically. An incomplete run is archived and restarted from the shared bridge on retry. Use --score for completed results.
+
+```powershell
+& .\.venv\Scripts\python.exe -u .\scripts\a07_stage3e.py .\results\a07_stage3e_bonsai --run
+```
+
+### 2026-12-13 — A07 Stage 3E verdict and next experiment
+
+**Balanced failed the two-control rule. Keep Fixed as the Bonsai baseline.** Fixed again passed against Cool, as in Stage 3D. Both sampling schedules in 3E were predetermined. Neither establishes a benefit from adaptive decisions. [Registered result](../results/a07_stage3e_bonsai/summary.json) · [Measurements](../results/a07_stage3e_bonsai/quality.csv) · [Pairwise deltas](../results/a07_stage3e_bonsai/differences.csv) · [Figure](../results/a07_stage3e_bonsai/diagnosis.png).
+
+The user completed training. Re-ran the unchanged Stage 3E scorer with --score and checked the registration, common bridge, camera order, split, schedules, weights, 126 block times, endpoint hashes and per-view scores. The [CPU audit](../results/a07_stage3e_bonsai/audit_views.py) confirmed all six raw and EMA checkpoints at index 29,999 had six finite parameter arrays, 457,547 unique IDs and birth arrays matching the bridge. All comparisons use Bonsai seed 42 on the GTX 1660 SUPER and the same 32 native development views. The 37 official test views remain withheld. No training was launched for this review.
+
+| 30K EMA | Last 9,999 updates (s) | Total (min) | PSNR ↑ | SSIM ↑ | VGG LPIPS ↓ |
+|---|---:|---:|---:|---:|---:|
+| Cool | 436.536 | 24.758 | 31.73567 | 0.938806 | 0.263558 |
+| Fixed | 322.323 | 22.855 | 31.76013 | 0.938672 | 0.263019 |
+| Balanced | 306.771 | 22.595 | 31.75246 | 0.938692 | 0.263137 |
+
+| EMA comparison | Suffix saved | Total saved | Faster blocks | Joint wins at 60, 120, 180, 240, 300 s | Verdict |
+|---|---:|---:|---:|---|---|
+| Balanced vs Cool | 29.73% | 8.74% | 38/42 | 60, 180, 240, 300 | Pass |
+| Fixed vs Cool | 26.16% | 7.69% | 40/42 | 60, 180, 240 | Pass |
+| Balanced vs Fixed | 4.82% | 1.13% | 26/42 | None | Fail |
+
+**Why Balanced missed.** It saved 15.55 s versus Fixed and was faster in aggregate in all three block positions. At matched times it completed 190, 320, 530, 640 and 350 extra updates. It led on PSNR only at 60 s, SSIM only at 120 and 300 s, and VGG LPIPS only at 120 and 180 s. At 120 s the sole miss was 0.00181 dB. At 240 s it lost on all metrics despite 640 extra updates. The raw scores gave 2/5 joint wins against Fixed, also below the required three. EMA was the registered primary.
+
+**Sensitivity.** The [per-view audit](../results/a07_stage3e_bonsai/view_audit.csv) recomputes each paired mean from the underlying 32 images. Dropping one view at a time produced at most one joint time win in any of the 32 subsets. Only 120 s could flip, for 11 omissions. At 30K, Balanced gained 0.000020 SSIM on average with 25/32 wins, lost 0.00768 dB with only 8/32 wins and worsened VGG LPIPS by 0.000119 with only 5/32 wins. No view improved on all three. The endpoint differences are small and this single seed cannot establish generalization.
+
+**Interpretation.** Balanced used 2,863 full visits against 3,748 for Fixed. Across full visits the sum of SSIM coefficients rose from 749.6 to 929.4 (+24.0%) while the sum of L1 coefficients fell from 2,998.4 to 1,933.6 (−35.5%). Both methods retain the same aggregate loss weights across all visits. Balanced moved more photometric supervision onto interlaced pixels. This is consistent with a small structural gain at the expense of other endpoint metrics. Coefficient sums do not measure gradients. Coverage, timing of full visits and weighting changed together, so attribution would require a separate ablation. The frozen gradient probe did not predict improved quality per second under sequential Adam.
+
+**Decision.** Stop late schedule tuning for now. The common first 20,001 steps took 1,048.95 s (17.48 min), 76.5% of Fixed. The [local Bonsai planning budget](../results/a07_stage1_20261212/closeout/matched_runtime_gaps.csv) is 16.75 min at 1.25× base FastGS. Keeping the Fixed suffix would require cutting roughly 366 s (34.9%) from the shared portion. This is a timing budget only. Stage 1 official Graphdeco quality and 3E development quality use different splits and metrics.
+
+Start Stage 4 with profiling around the saved 15K and 20,001 checkpoints on identical training cameras, separating backward pixel blending, residual attribution, Adam and host waits. The [early windows](../results/a07_stage1_20261212/closeout/profile_by_window.csv) put backward pixel blending at 35.3–42.0% of recorded CUDA activity. Confirm the bottleneck at later sizes before changing kernels. Benchmark one optimization at a time against the unchanged path, verify forward output and gradients including densification statistics, then use paired timing and the same development gate before any wider run.
+
+### 2026-12-13 — A07 Stage 4 GPU execution and paired Bonsai pilot
+
+**Status.** Stages 4A–4E implemented and tested on frozen data. The 4F paired benchmark and scorer are implemented. Full training, quality and the twofold goal remain unverified. The user runs full training. No training trajectory was started for this work. The pinned A06 and Stage 2–3E implementations and results remain intact.
+
+[Training and scoring](../scripts/a07_stage4.py) · [Engine](../scripts/a07_stage4_engine.py) · [Frozen profiler](../scripts/profile_a07_stage4.py) · [Tests](../scripts/test_a07_stage4.py) · [Timing figure](../results/a07_stage4_profile/components.png)
+
+#### 4A — Where GPU time goes
+
+Used the Stage 2 Bonsai 15,000 fork and the A3 20,001 bridge on the GTX 1660 SUPER. Used four warmups, then the same 24 fitting cameras in rotating mode order at each checkpoint. [216 timings](../results/a07_stage4_profile/timings.csv) · [Profile provenance](../results/a07_stage4_profile/profile.json). Wall times include synchronized input transfer, rendering, loss, backward and fused Adam on private copies. The scene and its Adam state stayed frozen. The images were already cached. No structural edits, evaluation or EMA are included. All entries below are means in ms. The backward column spans the RGB gradient hook through the projected means hook and can include other autograd work. CUDA stream intervals include any gaps in enqueueing work. Final host wait overlaps queued GPU work.
+
+| State | Work | Forward | Attribution | RGB to projected means backward | Adam copy | Wall |
+|---|---|---:|---:|---:|---:|---:|
+| 15K | Native, absolute gradients | 8.02 | — | 23.34 | 9.38 | 49.38 |
+| 15K | Native, no absolute gradients | 7.98 | — | 20.31 | 9.47 | 46.29 |
+| 15K | One phase, growth statistics | 5.36 | — | 9.84 | 9.56 | 29.13 |
+| 15K | One phase, no growth statistics | 5.48 | — | 8.92 | 9.51 | 28.31 |
+| 15K | Original scored view | 8.21 | 57.71 | 23.32 | 9.40 | 107.39 |
+| 15K | Scatter reduction on scored view | 8.19 | 25.30 | 23.34 | 9.67 | 75.15 |
+| 20,001 | Native, absolute gradients | 7.64 | — | 21.00 | 8.82 | 45.83 |
+| 20,001 | Native, no absolute gradients | 7.71 | — | 18.38 | 8.85 | 43.34 |
+| 20,001 | One phase, no absolute gradients | 5.13 | — | 8.22 | 8.92 | 26.59 |
+
+An initial two-checkpoint probe carried the disabled absolute-gradient flag into the second checkpoint's precondition. The loader now restores the flag explicitly. Repeated both profiles after that correction and the Adam comparison. The 15K probe simulates active scoring and sampling on frozen geometry to estimate costs near the end of growth. In the accelerated training configuration, scoring stops at loop index 15,000.
+
+#### 4B–4E — Changes and verification
+
+- **Selective rendering and backward.** Reuse the validated Stage 3D camera transform before projection, binning and backward. Render one native pixel per 2×2 cell on selected visits, retaining the full field of view. The local 3DGS forward path supports 4 and 16 pixel tiles, while the backward warp reductions expect full 32-thread groups. Retain 16. No new extension or kernel rebuild is required. On the 20,001 bridge the sampled path cut mean tile intersections from 1.014M to 0.470M and wall time by 42.0% against native with absolute gradients. All 24 pairs were faster. Disabling unused absolute gradients alone saved 5.4% on full visits.
+- **Numerical check.** [48 comparisons](../results/a07_stage4_profile/correctness.csv) cover 12 fitting cameras at each checkpoint, native and interlaced, with all four phases represented. Compared against the same loss applied to the corresponding pixels after dense rendering. Worst RGB mean absolute error was 2.16e−7, absolute loss difference 1.42e−7, relative L2 error across six parameter gradients 0.001475 and normalized projected absolute gradient error 0.000819. These are checks of the selected pixel objective. Training with that objective can still change growth, survival and quality.
+- **Residual attribution.** Replaced repeated boolean compaction and repeated per-view reductions with fixed-size scatter additions for the first eligible camera observation. Preserve the original paths for resets, repeated cameras, initialization and unscored updates. [All 24 comparisons](../results/a07_stage4_profile/evidence.csv) matched view counts exactly. Maximum relative L2 discrepancy across the other statistics was 1.43e−6. Attribution time dropped 56.2%, saving 30.0% on the entire scored visit. Scoring runs every tenth update during growth. This gain cannot be applied to every step.
+- **Allocation and Adam.** Use the repository's single rebuild for donor recycling and splitting, retain cached GPU allocations across refinements, and use the existing fused FP32 Adam. In [12 alternating scratch pairs per checkpoint](../results/a07_stage4_profile/adam.csv), foreach averaged 9.42 vs fused 9.79 ms at 15K and 9.22 vs 9.35 ms at 20,001. Foreach needed an extra 80.3 and 78.5 MiB respectively. Retained fused for memory headroom. A scratch edit on the fork exercised 1,501 splits, 750 recycled donors and 252 prunes, then a prune-only event. Scene and optimizer shapes remained aligned. During full-resolution validation, temporarily park both arms' Adam moments on the CPU. All 24 buffers restored bit-for-bit in a frozen validation test.
+- **Earlier sampling and synchronization.** Both arms use cached direct camera reads and explicit synchronization every ten updates and at milestones. Fast retains native visits through index 3,000, for 300 updates after each reset, and on every scoring step. Per camera, each three other eligible visits use a native visit then two phases, cycling through all four. The 15K–20,001 portion retains opacity and scale pruning every 100 updates while skipping dead growth evidence, gradient accumulation and resets. Both arms then use exactly the Stage 3D Fixed schedule, cosine cooling and 64-step half-life EMA. Full / sampled visits are 23,749 / 6,251 for Fixed and 14,010 / 15,990 for Fast. Fast samples 6,408 visits before 15K, 3,331 in the prune-only portion and 6,251 after 20,001.
+
+#### 4F — Original user-run benchmark protocol
+
+Run from the repository root. Both arms start from identical seed-42 initialization with separate parameters and optimizer states. The shared 15K checkpoint cannot test changes made earlier. The two arms alternate order across 60 paired blocks of 500 updates each. Each branch trains for 30,000 updates. Per-arm times exclude validation and checkpoint I/O. The block peak allocation includes both resident models. Periodic evaluation uses raw through update 20,001 and EMA thereafter, so equal elapsed targets can compare different phases of training. Six fixed update milestones supplement evaluations every 120 training seconds. The same 32 native development views are used throughout. The 37 official test images are withheld.
+
+- **Fixed pilot.** Require a shorter total time, more than 30 faster blocks, and a strict majority of joint PSNR, SSIM and VGG LPIPS wins across at least three common time targets.
+- **Twofold screen.** Compare with the archived Stage 2 A0 control, the A06 schedule on the same development split. Require at most 763.17 training seconds (12.72 minutes) and strict improvement on all three endpoint metrics. The A0 reference of 1,526.33 seconds is historical with a different training wrapper. Only Fixed is timed concurrently. Both conditions must pass for the Bonsai pilot. No official nine-scene or adaptive-controller claim follows. The measured component savings alone give no assurance of reaching twofold.
+- **Verification.** Six new CPU tests, ten existing Stage 3D/E tests and the repository's fused-recycling parity test passed. Frozen GPU preflight covered both initializations, full visits, scoring, all phases and both sides of the 15K and 20,001 boundaries. Frozen endpoint export and timed validation reproduced 30.96955 / 0.934525 / 0.269677. A temporary scoring fixture used tied archived metrics and the real camera order. It failed the joint pilot and a changed checkpoint was rejected. A complete live training trajectory remains untested.
+
+```powershell
+Set-Location 'D:\gsplat\gsplat'
+& .\.venv\Scripts\python.exe -u .\scripts\a07_stage4.py .\results\a07_stage4_bonsai --run
+```
+
+The command prints block progress, writes paired/blocks.csv and scores automatically into summary.json, quality.csv and differences.csv. A completed run can be rescored with --score. If interrupted before paired/completed.json, another --run archives the incomplete folder and starts both arms again. Keep the registered profile files and scripts unchanged during the experiment.
+
+#### 2026-12-13 — Stage 4F completed, overall gate failed
+
+Rescored the [completed Bonsai pilot](../results/a07_stage4_bonsai/summary.json) with the frozen runner and verified its source registration, checkpoints, clocks, camera sequence, split, growth history and per-view results. Both 30K arms finished. Fast is the local accelerated A07 candidate. A0 is the historical A06 schedule in the Stage 2 development harness. The 37 official test images remain withheld.
+
+| 32 development views | Training seconds | PSNR ↑ | SSIM ↑ | LPIPS VGG ↓ | Gaussians |
+|---|---:|---:|---:|---:|---:|
+| A0 archive | 1,526.33 | 31.44981 | .936153 | .266616 | 469,035 |
+| Fixed | 1,351.45 | 31.23472 | .935151 | .266138 | 469,417 |
+| Fast | 1,066.83 | 31.26405 | .932487 | .264653 | 452,334 |
+
+- [Paired result](../results/a07_stage4_bonsai/differences.csv) passed with 59/60 faster blocks, 21.06% less training time and 7/8 joint wins at matched elapsed targets. Zero of six equal-update milestones were joint wins. Endpoint SSIM trails Fixed by .002663. This supports the acceleration path. The earlier Stage 3D Fixed schedule also beat Cool, while the adaptive claim remained unproven.
+- The twofold screen failed. Fast achieved 1.431× against historical A0, missing its 763.17 s budget by 303.66 s. [Measured milestones](../results/a07_stage4_bonsai/quality.csv) show 604.35 s through 15K, 158.88 s more through 20,001 and 303.60 s for the last 9,999 steps. Simply stopping at 20,001 leaves 30.73192 / .930078 / .270354. Fast at 30K still lost .18577 dB and .003666 SSIM to A0, despite better LPIPS. The historical comparison has a different timing wrapper.
+- Fast beat A0 on 20/32 PSNR, 25/32 SSIM and 30/32 LPIPS values. [DSCF5684](../results/a07_stage4_bonsai/paired/fast/renders/0013.png) has a diffuse veil. [DSCF5758](../results/a07_stage4_bonsai/paired/fast/renders/0021.png) shows a dark patch on the door. Fast lost 5.13 and 7.84 dB to A0 there. Fixed also failed on the door. The near-camera layer is implicated by counterfactual rendering below. Which training operation created these artifacts remains unresolved.
+
+#### 2026-12-13 — Stage 4G frozen depth intervention
+
+[Diagnosis chart](../results/a07_stage4g_probe/diagnosis.png) · [Paired measurements](../results/a07_stage4g_probe/quality.csv) · [A0 measurements](../results/a07_stage4g_probe/a0/quality.csv) · [Probe](../scripts/probe_a07_stage4g.py) · [A0 replay](../scripts/probe_a07_stage4g_a0.py)
+
+The initial exploratory sweep varied the near plane from .01 to .5 on selected development views. On all views a .4 plane raised Fast to 31.699 dB. Suppressing every Gaussian within .4 scene units of any fitting camera instead reduced Fast to 30.342 and Fixed to 30.879 dB. It harmed real detail visible from other cameras. Discard that global deletion rule. All interventions were temporary. Original checkpoints, training and pass criteria are unchanged.
+
+Reproduced the native metrics for Fast, Fixed and A0. The common cutoff is half the median over fitting cameras of each camera's first percentile of positive visible SfM track depths, 0.430125 scene units on Bonsai. The formula uses fitting tracks from the existing COLMAP model. The choice of intervention followed development diagnostics, so the measurements are exploratory. Camera-depth clipping has precedent in [A Diffusion Approach to Radiance Field Relighting](https://arxiv.org/abs/2409.08947). [FastGS](https://arxiv.org/abs/2511.04283) already uses multi-view evidence to control growth and pruning.
+
+| Frozen model | Depth rule | PSNR ↑ | SSIM ↑ | LPIPS VGG ↓ |
+|---|---|---:|---:|---:|
+| A0 | common cutoff | 31.44873 | .936577 | .266431 |
+| A0 | per-Gaussian support | 31.47303 | .936595 | .266455 |
+| Fixed | common cutoff | 31.68746 | .937755 | .264618 |
+| Fixed | per-Gaussian support | 31.63134 | .937365 | .264949 |
+| Fast | common cutoff | 31.70344 | .938483 | .262196 |
+| Fast | per-Gaussian support | 31.68452 | .938420 | .262299 |
+
+For the support variant, compare the full and clipped prediction on one interlaced phase per fitting camera. Backpropagate signed RGB squared-error benefit, absolute benefit and unit mass through dummy colors to obtain compositing-weighted support. Require at least one pixel of mass and signed benefit exceeding a quarter of absolute benefit in two distinct views. Permit depths down to 90% of the second closest supporting depth. This distributes layer-level evidence across visible splats and cannot isolate individual causal effects. Calibration took 4.0–4.3 seconds. The common cutoff beat support on all metrics for both Stage 4 checkpoints. Retain the simpler cutoff.
+
+Fast gained .43939 dB, .005996 SSIM and .002457 lower LPIPS with the common cutoff. DSCF5684 improved from 21.235 to 26.389 dB and DSCF5758 from 23.813 to 31.080 dB, together 88.3% of the summed PSNR increase. The worst loss elsewhere was .111 dB. These are changed renderer results. No training time was saved and Stage 4F stays failed.
+
+#### Stage 4G — Short paired recovery protocol, awaiting user training
+
+[Runner](../scripts/a07_stage4g.py) · [Tests](../scripts/test_a07_stage4g.py)
+
+Hypothesis for this project, with publication novelty unverified. A region where removing the near layer persistently exposes reconstruction error may benefit more from full-resolution optimization than one with high absolute error alone. Spend the same number of dense visits on those cameras and measure whether the benefit pays for the extra renders.
+
+1. Share one new Stage 4 Fast prefix through 9,000 updates. The experiment branches before the third reset. Existing 15K and 30K checkpoints cannot recover this state. The earlier Fast run spent 378.57 s through 9K. That observation informs the time estimate.
+2. Freeze topology, retain independent parameters and Adam moments, and apply the fitting-derived cutoff to both branches. Decay position LR from its actual fork rate to 1% of initial and cosine-cool other rates to 20%. Use 64-step EMA and alternate the order across 46 paired blocks. Finish at update 19,178 including three dense polish epochs. Both suffixes have 6,251 phase visits and 3,927 full updates. This moves optimization into the budget previously consumed by growth and pruning.
+3. Each six-epoch cycle starts with a dense visit for every fitting image. Uniform picks 111 cameras by seeded shuffle for each of two correction epochs. Recovery also renders the original depth range without gradients on each anchor. With the same weights, compute clipped minus original RGB MSE on an 8×12 grid, retain positive differences, add the smaller of current and previous damage in each region, then sum the four largest values per camera. Give the 111 highest scores dense correction visits. Rotate the four phases on other sampled visits. Charge all 1,561 contrast renders, ranking, setup of the cutoff and updates. Exclude validation, checkpoint writes and arm swaps. Replay choices from saved evidence. Development metrics never drive the policy.
+4. Require each qualifying branch to finish within 763.17 training seconds and strictly beat both native and identically clipped A0 on all three endpoint metrics. Independently disclose its endpoint with the original near plane. Require Recovery to also beat Uniform jointly at the endpoint and at a strict majority of at least three common 60-second suffix targets to support the adaptive hypothesis. A Uniform-only win supports the shorter schedule. This exploratory screen cannot retroactively pass 4F or establish generalization.
+
+```powershell
+Set-Location 'D:\gsplat\gsplat'
+& .\.venv\Scripts\python.exe -u .\scripts\a07_stage4g.py .\results\a07_stage4g_bonsai --run
+```
+
+The command scores automatically and writes summary.json, quality.csv and differences.csv. Use --score on a completed run. An interrupted run is preserved and requires a fresh output name beginning with a07_stage4g_bonsai. To regenerate the frozen controls separately, use probe_a07_stage4g.py then probe_a07_stage4g_a0.py with the same new results/a07_stage4g_probe* directory. Keep the original receipts intact.
+
+**Verification.** All 11 Stage 4 and 4G CPU tests and lint checks passed. GPU preflight tested the unchanged initialization, scored prefix, both policies and the depth comparison without updating weights. Tested both endpoint renderers, export and Adam state restoration on the frozen 15K prefix with the visit stubbed out. The first temporary harness tried to derive the band again after already setting the near plane to that band. Comparing against the saved pre-intervention value corrected the harness and the repeat passed. These mock endpoint measurements are excluded from the results. A temporary scoring fixture replayed the full camera order, rejected a modified checkpoint and rejected ties as evidence for the policy. No optimizer steps or full training were launched. The full paired trajectory remains unverified.
+
+[TurboGS](https://proceedings.mlr.press/v306/dong26k.html) already prioritizes challenging tiles from reconstruction errors. The proposed distinction here is to measure how much error is exposed by removing a layer, then track its persistence to allocate later full-frame updates. A priority or publication claim would require a wider review, an error-only baseline and fresh scenes.
+
+#### 2026-12-13 — Stage 4G completed on Bonsai, both speed screens passed
+
+[Run receipt](../results/a07_stage4g_bonsai/completed.json) · [Rescored summary](../results/a07_stage4g_bonsai/summary.json) · [Trajectory](../results/a07_stage4g_bonsai/quality.csv) · [Matched differences](../results/a07_stage4g_bonsai/differences.csv) · [Policy diagnostics](../results/a07_stage4h_bonsai/stage4g_diagnostics.json)
+
+The user completed the paired training. Replayed `a07_stage4g.py results/a07_stage4g_bonsai --score` and verified both checkpoint hashes, split, camera stream, decision replay, growth, elapsed time and all 32 development-view metrics. Prefix 376.914 s, 454,087 Gaussians, 19,178 updates. Speed is relative to the historical Stage 2 A0 clock on this machine. It includes the common prefix once per candidate. Wall time to run both arms also includes swaps, validation and export. No official test views were used.
+
+| Model and renderer | Training s | Speedup | PSNR ↑ | SSIM ↑ | LPIPS VGG ↓ |
+|---|---:|---:|---:|---:|---:|
+| A0 original | 1526.33 | 1.00× | 31.44981 | .936153 | .266616 |
+| A0 common cutoff | 1526.33 | 1.00× | 31.44873 | .936577 | .266431 |
+| Uniform original plane | 715.83 | 2.132× | 31.38343 | .933307 | .266013 |
+| Recovery original plane | 747.95 | 2.041× | 31.39343 | .933419 | .266066 |
+| **Uniform common cutoff** | **715.83** | **2.132×** | **31.62425** | **.937560** | **.265074** |
+| Recovery common cutoff | 747.95 | 2.041× | 31.62329 | .937559 | .265148 |
+
+- [x] Both 4G endpoints passed the registered twofold speed and joint quality screen against both A0 controls using the common fitting-derived cutoff. Uniform has 47.33 seconds of margin. Both unmodified native renders miss PSNR and SSIM.
+- [x] Reject the Recovery policy on this pilot. It won 0/5 shared 60-second targets. At equal updates it lost .000957 dB and .00000119 SSIM and added .0000735 LPIPS. These tiny endpoint differences provide no evidence for paying an extra 32.113 seconds. At the 300-second suffix mark it was 930 updates behind.
+- [x] Localize timing. The seven anchor blocks took 102.034 s for Recovery and 69.017 s for Uniform. The remaining blocks together were .903 s faster for Recovery. 695/1,561 anchor maps had no positive damage. The policy changed 1,500/3,122 full-versus-sampled choices during correction epochs. This rules out identical allocation. A clipped-versus-unclipped error difference need not predict the benefit of spending a full update on that view.
+- [ ] Confirm on new scenes. Keep the shorter Uniform schedule and the near plane stored in its [checkpoint](../results/a07_stage4g_bonsai/uniform/end/final.pt). Neither 4F nor the adaptive controller obtains a retrospective pass. The evidence is a one-seed development screen with a historical control, separate from Stage 1 Graphdeco metrics.
+
+#### 2026-12-13 — Stage 4H frozen conversion for the original renderer
+
+[Comparison chart](../results/a07_stage4h_bonsai/comparison.png) · [Conversion](../scripts/a07_stage4h.py) · [Paired results](../results/a07_stage4h_bonsai/quality.csv) · [Per-view differences](../results/a07_stage4h_bonsai/paired_views.csv) · [Peak probe](../scripts/probe_a07_stage4h_peak.py) · [Peak summary](../results/a07_stage4h_peak/summary.json) · [Peak model](../results/a07_stage4h_peak/final.pt)
+
+Goal for this exploratory follow-up was to keep both A0 quality wins and the 763.17 s limit even when a consumer uses the original near plane of .01. The Stage 4G models were trained with the fitting-derived .430125 cutoff after 9K. All 4H measurements use saved EMA checkpoints. No optimizer updates, further training or official test images. This is a conversion for a renderer with a different default, independent of the failed camera scheduler.
+
+1. For each of 223 fitting cameras render both depth ranges at full resolution. Use the color adjoint with a unit signal on dummy features to accumulate the pixel area weighted by alpha and transmittance per Gaussian. Near exposure N counts only native contributions in front of the cutoff. Far support F uses the clipped render so near occluders cannot hide the contribution behind them. No ground truth RGB is used in the conversion.
+2. First sum across cameras. Visible retains F > 0. Balance also requires F ≥ N. Soft retains visible rows and scales opacity by F/(F+N), preserving the learned parameters otherwise. The exploratory PSNR-only check gave 31.4012 and 31.5574 dB on Uniform for Visible and Balance. Reproduced both unmodified native endpoints, exported all three variants from each arm, reloaded each and evaluated them on identical views.
+3. Soft beat original A0 on all metrics on both arms but missed clipped A0 SSIM by .000281 and .000258 respectively. On Uniform, DSCF5684 and DSCF5657 accounted for most of its remaining SSIM deficit against clipped Uniform. A splat that occasionally covers a large area can have its risk diluted by many modest contributions elsewhere.
+4. Follow-up on Uniform only, selected after the above development analysis. Replace both sums by independent maxima across fitting views. Apply the same soft formula, preserving 444,366 of 454,087 rows. This protects against an isolated large projection without choosing a new numerical threshold. The static checkpoint needs no view-dependent mask. It still inherits the depth treatment used in training.
+
+| Parent and conversion | Total s | PSNR ↑ | SSIM ↑ | LPIPS VGG ↓ | Both controls beaten |
+|---|---:|---:|---:|---:|---|
+| Uniform visible | 728.42 | 31.40122 | .933337 | .265951 | No |
+| Uniform balance | 728.40 | 31.55739 | .935749 | .265429 | No |
+| Uniform soft | 728.42 | 31.57355 | .936296 | .265293 | No |
+| Recovery visible | 760.75 | 31.41127 | .933449 | .266004 | No |
+| Recovery balance | 760.75 | 31.55710 | .935793 | .265486 | No |
+| Recovery soft | 760.75 | 31.57317 | .936319 | .265363 | No |
+| **Uniform peak soft** | **728.47** | **31.51551** | **.937180** | **.265082** | **Yes** |
+
+**Decision.** Peak soft adds 12.637 s to Uniform for 2.095× against A0. It improves native Uniform by .13208 dB, .003873 SSIM and .000931 lower LPIPS. It loses .10874 dB and .000380 SSIM to Uniform with the common cutoff and raises LPIPS by .000008. The largest PSNR loss versus the cutoff is .421 dB on DSCF5767. Prefer the faster, higher-scoring clipped Uniform when the near plane can be honored. Reserve peak soft for native rendering. Timing includes synchronized conversion, excludes validation, model I/O and loading as in the earlier warmed training clock. The measured margin is exploratory and no publication novelty is established.
+
+**Next experiment.** Freeze the two choices and compare against scene-specific A0 on Bicycle and Treehill using matched development splits, seeds and clocks. Derive each cutoff from its own fitting cameras. Check per-view losses and report each scene separately before a wider campaign. Do not copy Bonsai's numeric plane or its timing limit across scenes. The existing scripts are Bonsai-specific.
+
+[CPU audit](../scripts/audit_a07_stage4h.py) · [Tests](../scripts/test_a07_stage4h.py). The audit checks receipts, regenerated tensors and lineage, converted opacity within CPU/GPU roundoff, image hashes, per-view means, time accounting and the joint screen. To check the recorded results without training, run
+
+```powershell
+& .\.venv\Scripts\python.exe scripts/audit_a07_stage4h.py results/a07_stage4h_bonsai --peak results/a07_stage4h_peak
+```
+
+To regenerate only the frozen GPU probes in fresh output folders, run
+
+```powershell
+& .\.venv\Scripts\python.exe scripts/a07_stage4h.py results/a07_stage4h_bonsai_repeat
+& .\.venv\Scripts\python.exe scripts/probe_a07_stage4h_peak.py results/a07_stage4h_peak_repeat
+```
+
+Verification completed. All 15 Stage 4 CPU tests and lint passed. The combined audit reproduced six negative screens and the positive peak screen. The CPU test process printed a CUDA toolkit warning. The separate GPU probes completed on the GTX 1660 SUPER using the configured environment. Source checkpoints and earlier protocol scripts were preserved.
+
+#### 2026-12-13 — Eight-scene generalization runner, awaiting user training
+
+[Runner](../scripts/a07_generalize.py) · [Output directory](../results/a07_generalization)
+
+```powershell
+Set-Location 'D:\gsplat\gsplat'
+& .\.venv\Scripts\python.exe -u .\scripts\a07_generalize.py --run
+```
+
+Room, Garden, Counter, Kitchen, Bicycle, Flowers, Stump and Treehill run sequentially. Bonsai stays separate. Each scene gets one A0 control of 30,000 updates and one Uniform candidate of 19,178 updates. The prior A06 campaign used official test views and a different fitting set, so its metrics cannot serve as matched development controls. Both new runs use the same Stage 4 training loop components, seed 42, initialization, A06 scene config, camera stream and development split. A0 keeps dense views, original growth, resets and decay. Unused exposure metadata is disabled in both. No Recovery rerun.
+
+Uniform uses the Fast prefix to 9,000 then fixed topology, depth cutoff from that scene's fitting tracks, cooled rates and EMA. Keep total updates fixed across scenes. Align the first sampled cycle to the next fitting epoch, repeat the six-epoch policy until three dense epochs remain and truncate the last cycle as necessary. Camera counts and sampled totals vary. Peak converts the same saved Uniform model using maximum fitting-view exposure and support. Charge synchronized conversion time to Peak only. Report both A0 planes, both Uniform planes and native Peak. Test clipped Uniform and native Peak separately against both A0 endpoints on all three quality metrics and require at least 2× speed on the same scene. No official test evaluation.
+
+The runner writes individual logs, checkpoints, per-view metrics, quality.csv and summary.json. A negative screen continues to the next scene. Rerunning the command skips completed arms and can reuse trained.json to retry evaluation. Interrupted training preserves the partial directory and restarts that arm. Use --score for completed campaigns. Use --check for a training-free preflight.
+
+All eight image and COLMAP manifests verified. Fitting sets range from 95 to 238 images and development sets from 14 to 34. Exercised all eight schedules, lint and the frozen Bicycle CUDA path including dense and sampled backward passes, with unchanged weights and no optimizer state. Bicycle cutoff was .416124. A temporary synthetic eight-scene fixture tested score aggregation, rejection of an over-budget conversion, skipping completed arms and rejection of a modified checkpoint. No training was started. Runtime, memory, full trajectories and generalization results remain unverified.

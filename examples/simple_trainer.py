@@ -91,6 +91,8 @@ class Config:
     # Optional elapsed training-time validation targets on a headless single GPU.
     # Time spent in validation is excluded. Regular final evaluation still saves RGB pairs.
     timed_eval_seconds: List[float] = field(default_factory=list)
+    # Record elapsed training at regular evaluations without scheduling extra renders.
+    measure_training_time: bool = False
     # Disable viewer
     disable_viewer: bool = False
     # Path to the .pt files. If provide, it will skip training and run evaluation only.
@@ -157,6 +159,7 @@ class Config:
     # memory, instead of decoding one image per step (COLMAP data only). Costs
     # the decoded training set in host memory on every rank.
     cache_images: bool = False
+    image_cache_workers: int = 4
     # Zero avoids Windows worker spawning and duplicated dataset state.
     data_workers: int = 4
     # Steps to evaluate the model
@@ -331,6 +334,11 @@ class Runner:
         self.local_rank = local_rank
         self.world_size = world_size
         self.device = f"{cfg.backend}:{local_rank}"
+        if isinstance(cfg.strategy, BudgetStrategy):
+            if cfg.patch_size is not None and cfg.strategy.split_probe_pixels:
+                raise ValueError("Split residual probes require full training images")
+            if cfg.strategy.converged_refresh_every and not cfg.visible_adam:
+                raise ValueError("Converged-region skipping requires visible Adam")
 
         # Where to dump results.
         os.makedirs(cfg.result_dir, exist_ok=True)
@@ -821,7 +829,7 @@ class Runner:
 
         if cfg.cache_images:
             # before the loader starts its workers, which then share the cache
-            self.trainset.preload_images()
+            self.trainset.preload_images(num_workers=cfg.image_cache_workers)
         loader_generator = None
         if cfg.independent_sampling:
             loader_generator = torch.Generator().manual_seed(cfg.seed + 104729)
@@ -837,12 +845,13 @@ class Runner:
             generator=loader_generator,
         )
         trainloader_iter = iter(trainloader)
+        allocation_profile = self.strategy_state.get("allocation_profile")
 
         # Training loop.
         global_tic = time.time()
         timed_targets = iter(sorted(set(cfg.timed_eval_seconds)))
         next_timed_target = next(timed_targets, None)
-        timed_training = next_timed_target is not None
+        timed_training = cfg.measure_training_time or next_timed_target is not None
         eval_seconds = 0.0
         if timed_training:
             if not cfg.disable_viewer or not cfg.disable_video or world_size != 1 or cfg.compression:
@@ -949,7 +958,7 @@ class Runner:
                 self.cfg.strategy.observe_image(
                     self.splats, self.strategy_state, step, info, colors, pixels, masks,
                     camera_ids=data["image_id"].tolist()
-                    if self.cfg.strategy.fallback_rank != "off" else None,
+                    if self.cfg.strategy.needs_camera_ids else None,
                 )
             if masks is not None:
                 # Exclude masked pixels (e.g. ego vehicle) from L1.
@@ -1166,14 +1175,23 @@ class Runner:
                     visibility_mask.scatter_(0, info["gaussian_ids"], 1)
                 else:
                     visibility_mask = (info["radii"] > 0).all(-1).any(0)
+                if isinstance(cfg.strategy, BudgetStrategy) and cfg.strategy.converged_refresh_every:
+                    visibility_mask = cfg.strategy.optimizer_visibility(
+                        self.strategy_state, step, visibility_mask
+                    )
 
             # optimize
+            if allocation_profile:
+                device = self.splats["means"].device
+                optimizer_sample = allocation_profile.begin("optimizer", step, device)
             for optimizer in self.optimizers.values():
                 if cfg.visible_adam:
                     optimizer.step(visibility_mask)
                 else:
                     optimizer.step()
                 optimizer.zero_grad(set_to_none=True)
+            if allocation_profile:
+                allocation_profile.end("optimizer", optimizer_sample)
             for optimizer in self.pose_optimizers:
                 optimizer.step()
                 optimizer.zero_grad(set_to_none=True)

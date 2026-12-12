@@ -1,13 +1,16 @@
-% Build from this folder with tectonic final_report.tex or two pdfLaTeX passes.
-\documentclass[11pt,a4paper]{article}
-\usepackage[T1]{fontenc}
-\usepackage{lmodern}
+% Build from this folder with tectonic final_report.tex (Times New Roman required).
+% Layout follows ../samplereport.tex. The faculty guide sets the body font and margins.
+\RequirePackage{fix-cm}
+\documentclass[12pt,a4paper]{article}
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
 \usepackage{upquote}
 \usepackage{microtype}
-\usepackage[top=3cm,bottom=3cm,left=2cm,right=2cm]{geometry}
+\usepackage[top=2cm,bottom=2cm,left=3cm,right=2cm]{geometry}
 \usepackage{amsmath,amssymb}
 \usepackage{array,booktabs,tabularx}
 \usepackage{graphicx}
+\usepackage{float}
 \usepackage{fancyhdr}
 \usepackage[table]{xcolor}
 \usepackage{caption}
@@ -27,23 +30,32 @@
 \newcommand{\UniversityLineTwo}{HO CHI MINH CITY UNIVERSITY OF TECHNOLOGY}
 \newcommand{\FacultyName}{FACULTY OF COMPUTER SCIENCE AND ENGINEERING}
 \newcommand{\ReportCourse}{Specialized Project (CO4029)}
-\newcommand{\ReportTitle}{Budget-Aware Densification for Efficient 3D Gaussian Splatting: Surface Reconstruction and Editable Mesh Evaluation}
-\newcommand{\LecturerName}{Nguyen Tuan Khoi}
-\newcommand{\StudentName}{Nguyen Vu Long}
+\newcommand{\ReportTitle}{Improving 3D Gaussian Splatting with Polygon Mesh Extraction for Space Reconstruction and 3D Object Design}
+\newcommand{\RegisteredTitle}{Cải tiến thuật toán 3D Gaussian Splatting kết hợp trích xuất lưới đa giác trong tái tạo không gian và thiết kế vật phẩm 3D}
+\newcommand{\LecturerName}{ThS. Nguyễn Tuấn Khôi}
+\newcommand{\StudentName}{Nguyễn Vũ Long}
+\newcommand{\ProjectCode}{HK261-DAGD1-578}
+\newcommand{\CouncilName}{Hội đồng 18CC Đồ án chuyên ngành}
+\newcommand{\CourseFooter}{CO4029 -- HK261}
+\newcommand{\ReportCity}{Ho Chi Minh City}
+\newcommand{\ReportMonthYear}{01/2027}
 \newcommand{\LogoFile}{figures/hcmut-logo.png}
 
 \definecolor{ReportBlue}{HTML}{123D70}
 \definecolor{ReportLight}{HTML}{EDF3F8}
 \definecolor{ReportGray}{HTML}{526170}
-\hypersetup{pdftitle={Budget-Aware Densification for Efficient 3D Gaussian Splatting},
-  pdfauthor={Nguyen Vu Long},pdfsubject={Specialized Project (CO4029)}}
+\hypersetup{pdftitle={\ReportTitle},pdfauthor={\StudentName},
+  pdfsubject={Specialized Project (CO4029), HK261-DAGD1-578},pdflang={en}}
 \renewcommand{\contentsname}{TABLE OF CONTENTS}
+\setcounter{secnumdepth}{4}
 \setcounter{tocdepth}{2}
 \setlength{\headheight}{40pt}
+\setlength{\headsep}{10pt}
+\setlength{\footskip}{21pt}
 \setlength{\parindent}{0pt}
-\setlength{\parskip}{5pt}
+\setlength{\parskip}{3pt}
 \setlength{\emergencystretch}{1em}
-\renewcommand{\arraystretch}{1.13}
+\renewcommand{\arraystretch}{1.1}
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
 \makeatletter
 % Read generated alignment rows directly, without the file hooks of LaTeX's \input.
@@ -53,69 +65,124 @@
 
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[L]{\begin{tabular}{@{}c@{\hspace{7pt}}l@{}}
-  \raisebox{-0.40\height}{\includegraphics[width=8mm]{\LogoFile}} &
-  \begin{tabular}{@{}l@{}}\footnotesize\bfseries\ttfamily\UniversityLineTwo\\
-  \footnotesize\bfseries\ttfamily\FacultyName\end{tabular}
-\end{tabular}}
-\fancyfoot[L]{\scriptsize\ttfamily CO4029 / HK261}
+\fancyhead[L]{%
+  \begin{tabular}{rl}
+    \begin{picture}(25,15)(0,0)
+      \put(0,-8){\includegraphics[width=8mm,height=8mm]{\LogoFile}}
+    \end{picture}&
+    \begin{tabular}{l}
+      \textbf{\ttfamily\UniversityLineTwo}\\
+      \textbf{\ttfamily\FacultyName}
+    \end{tabular}
+  \end{tabular}%
+}
+\fancyfoot[L]{\scriptsize\ttfamily\CourseFooter}
 \fancyfoot[R]{\scriptsize\ttfamily Page \thepage/\pageref*{report-end}}
 \renewcommand{\headrulewidth}{0.3pt}
 \renewcommand{\footrulewidth}{0.3pt}
 
-\setlength{\topsep}{3pt}\begin{document}
-\hypersetup{pageanchor=false}
+\setlength{\topsep}{3pt}
+\newcommand{\reportcover}{%
 \begin{titlepage}
-\centering
-{\bfseries\UniversityLineOne\\[1mm]
-\UniversityLineTwo\\[1mm]
-\FacultyName\par}
+\begin{center}
+\textbf{\UniversityLineOne}\\[1mm]
+\textbf{\UniversityLineTwo}\\[1mm]
+\textbf{\FacultyName}
+\end{center}
+
 \vspace{1cm}
-\includegraphics[width=3cm]{\LogoFile}\par
+\begin{figure}[H]
+\centering
+\includegraphics[width=3cm]{\LogoFile}
+\end{figure}
 \vspace{1cm}
 
-\begin{minipage}{0.88\textwidth}
-\raggedright
-{\Large\bfseries\ReportCourse\par}
-{\large Final Report\par}
-\vspace{0.55cm}
-\hrule
-\vspace{0.45cm}
-{\Large\bfseries\ReportTitle\par}
-\vspace{0.45cm}
-\hrule
-\vspace{0.55cm}
-\begin{tabular}{@{}ll@{}}
-\textbf{Lecturer} & \LecturerName \\
-\textbf{Student} & \StudentName{} (2352696) \\
-\textbf{Email} & \href{mailto:long.nguyenty@hcmut.edu.vn}{long.nguyenty@hcmut.edu.vn} \\
+\begin{center}
+\begin{tabular}{c}
+\multicolumn{1}{l}{\textbf{\Large\ReportCourse}}\\
+~~\\
+\hline
+\\
+\multicolumn{1}{l}{%
+  \begin{minipage}{0.88\linewidth}
+  \raggedright
+  {\large\textbf{\ReportTitle}\par}
+  \vspace{0.3cm}
+  {\small\RegisteredTitle\par}
+  \end{minipage}}\\
+\\
+\hline
 \end{tabular}
-\end{minipage}
+\end{center}
+
+\begin{center}
+\begin{tabular}{l l l l}
+\textbf{Lecturer} & \LecturerName & & \\
+\textbf{Major} & Computer Science & & \\
+\textbf{Project code} & \ProjectCode & & \\
+\textbf{Council} & \multicolumn{3}{l}{\CouncilName} \\
+\textbf{Student} & \StudentName & 2352696 &
+  \href{mailto:long.nguyenty@hcmut.edu.vn}{long.nguyenty@hcmut.edu.vn} \\
+\end{tabular}
+\end{center}
 
 \vspace{2cm}
-{\small\bfseries Ho Chi Minh City, 20 November 2026\par}
+\begin{center}
+{\footnotesize\textbf{\ReportCity, \ReportMonthYear}}
+\end{center}
 \end{titlepage}
+}
+
+\begin{document}
+\hypersetup{pageanchor=false}
+\reportcover
+\pagenumbering{roman}
 \hypersetup{pageanchor=true}
 
+\section*{Declaration}
+\addcontentsline{toc}{section}{Declaration}
+This report presents my Specialized Project in Computer Science. I identify the literature, software and datasets used in the project, and I link the reported experiments to their supporting records. The report describes which results were measured, the conditions under which they were obtained and the questions that remain open.
+
+\vspace{1.4cm}
+\begin{flushright}
+\textbf{\StudentName}\\
+Student ID 2352696
+\end{flushright}
+\clearpage
+
+\section*{Acknowledgements}
+\addcontentsline{toc}{section}{Acknowledgements}
+I thank my supervisor, \LecturerName, and the Faculty of Computer Science and Engineering at Ho Chi Minh City University of Technology. I also acknowledge the authors and maintainers of gsplat, COLMAP, Open3D and Blender, and the researchers who released the Mip-NeRF 360 and DL3DV datasets used in this project.
+\clearpage
 
 \section*{Abstract}
 \addcontentsline{toc}{section}{Abstract}
 This project tests whether a 3D Gaussian Splatting model can use fewer primitives while preserving image quality and yielding an editable mesh. It compares the default gsplat strategy (B00) with A05-Abs, a policy that selects Gaussians for splitting using absolute image-space gradients and a scheduled count ceiling. At 7,000 matched updates, A05-Abs used 45.57--54.56\% fewer Gaussians across four public indoor development scenes and raised mean held-out PSNR by 0.210--0.739 dB. The Bonsai mean depended strongly on one view. Across three Room seeds, the candidate gained an average of 0.674 dB and used 45.6\% fewer primitives. The 700,000 ceiling admitted every eligible parent at the selected Room threshold, while the same ceiling bound all refinement events on the outdoor Garden scene, where the candidate gained 0.365 dB with 75.6\% fewer Gaussians. On a local RealSense D455 segment, the candidate used 62.94\% fewer Gaussians and its mesh's median absolute sensor-depth discrepancy rose from 8.38 to 9.47 cm. All ten raw-mesh edits and the cleaned Room tabletop lift persisted after reopening. Meshes extracted by fusing rendered depth retained open boundaries. The results support a rendering-quality and size advantage on the tested public scenes and demonstrate local editability. Independent physical surface accuracy remains unresolved.\par
+Short follow-up tests found an immediate image-quality cost from refinement and a benefit from continued native refinement at two matched time budgets. A 2,000-update DL3DV trial verified sparse-view preparation, training and scoring on one scene.\par
 \textbf{Keywords} 3D Gaussian Splatting, adaptive densification, RGB-D reconstruction, volumetric fusion, mesh editing\par
 \clearpage
-\begingroup\fontsize{9.5}{11}\selectfont\setlength{\parskip}{0pt}\tableofcontents\endgroup
+\begingroup
+\small
+\setlength{\parskip}{0pt}
+\tableofcontents
+\endgroup
 \clearpage
+\renewcommand{\labelitemi}{\raisebox{0.3ex}{\scriptsize$\bullet$}}
 \phantomsection\addcontentsline{toc}{section}{List of Figures}
 \listoffigures
 \clearpage
 \phantomsection\addcontentsline{toc}{section}{List of Tables}
 \listoftables
 \clearpage
+\pagenumbering{arabic}
 \input{introduction}
+\input{requirements}
 \clearpage
 \input{theory}
 \clearpage
 \input{methodology}
+\clearpage
+\input{experimental_protocol}
 \clearpage
 \section{Implementation and Experimental Evaluation}
 \subsection{Workstation, scenes and protocol}
@@ -300,13 +367,18 @@ In the coffee-table crop of Figure~\ref{figure12}, cleanup changed zero hit pixe
 \clearpage
 \input{validity}
 \clearpage
+\input{late_evaluation}
+\clearpage
+\input{project_assessment}
+\clearpage
 \input{conclusion}
+\input{next_phase}
+\clearpage
+\phantomsection\addcontentsline{toc}{section}{References}
+\input{references}
 \clearpage
 \input{reproduction}
-
 \clearpage
 \input{evidence_register}
-\clearpage\phantomsection\addcontentsline{toc}{section}{References}
-\input{references}
 \label{report-end}
 \end{document}

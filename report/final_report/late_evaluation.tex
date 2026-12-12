@@ -1,0 +1,87 @@
+\section{Follow-up Evaluation through 10 December 2026}\label{sec:late-evaluation}
+\subsection{Equal-time test of continued refinement}
+The primary equal-update comparisons estimate the effect of using different training strategies from initialization. The later Bonsai and Garden continuation asks how much continued refinement pays off over a short time budget after the model has reached a specific checkpoint. Both arms restored the same starting state with the same camera order, optimizer and 250,000-Gaussian ceiling. The native arm executed the pending structural event and retained its subsequent refinement schedule. The frozen arm suppressed those refinements and still optimized existing parameters. Both execution orders were measured at each of the two checkpoints. Timing included synchronized training and native refinement. It excluded checkpoint loading, input preparation and score rendering [\hyperlink{evE13}{E13}].
+
+\begin{center}\begin{minipage}{\linewidth}
+\small\centering\setlength{\tabcolsep}{4pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrr@{}}
+\toprule
+\textbf{Scene} & \textbf{Arm} & \textbf{Training (s)} & \textbf{Updates} & \textbf{End count} & \textbf{Dev PSNR (dB)}\\
+\midrule
+Bonsai & Native & 26.416--26.421 & 882--896 & 219,665 & 27.232--27.288\\
+Bonsai & Frozen & 26.412--26.418 & 928--930 & 206,613 & 26.233--26.241\\
+Garden & Native & 17.775--17.780 & 739--764 & 169,155 & 25.084--25.306\\
+Garden & Frozen & 17.779--17.786 & 799--802 & 138,766 & 24.607--24.626\\
+\bottomrule
+\end{tabular*}\par
+\captionof{table}[Equal-time refinement continuation]{Endpoint ranges over both execution orders. Scores use pooled MSE over the development cameras.}\label{tab:refinement-time}
+\end{minipage}\end{center}
+
+In Table~\ref{tab:refinement-time} the frozen arm completed more updates in both scenes. Despite that difference, the native arm scored higher at the matched time, by 1.023 dB on Bonsai and 0.579 dB on Garden when averaged over both execution orders. The equal-update probes show how the ordering changed. On Bonsai the native-minus-frozen difference moved from $-1.848$ dB at 100 updates to $+0.305$ dB at 250 and $+0.424$ dB at 500. The Garden differences were $-0.884$, $+0.161$ and $+0.026$ dB at the same horizons. Timing and update count both affect the interpretation of a refinement event.
+
+These continuations use two development checkpoints, and the repeated orders share the same checkpoint and target views for their respective scene. The primary scene metrics use a longer training horizon and a different aggregation. The continuation indicates a benefit from the native schedule at these budgets, with a measurable immediate cost. It motivates considering recovery time in the choice of refinement window.
+
+\clearpage
+\subsection{Separating split, prune and opacity-reset effects}
+A second November study traced six events at loop indices 600, 700, 800, 2900, 3000 and 3100 on Bonsai and Garden. For a single event, it rendered the same development cameras before and between structural operations at the same optimizer step. Identical cameras and masks constrain interpretation of each adjacent score difference. Ranges below span two seeds and two development folds in each scene. The folds evaluate the same optimization trajectory from different cameras [\hyperlink{evE13}{E13}].
+
+\begin{center}\begin{minipage}{\linewidth}
+\small\centering\setlength{\tabcolsep}{4pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrr@{}}
+\toprule
+\textbf{Scene} & \textbf{Index} & \textbf{Split (dB)} & \textbf{Prune (dB)} & \textbf{Reset (dB)}\\
+\midrule
+Bonsai & 600 & $-2.661$ to $-1.979$ & $0.000$ to $+0.005$ & \textemdash\\
+Garden & 600 & $-1.395$ to $-1.151$ & $-0.001$ to $+0.000$ & \textemdash\\
+Bonsai & 3000 & $-0.204$ to $-0.135$ & $-0.001$ to $+0.002$ & $-18.685$ to $-18.388$\\
+Garden & 3000 & $-0.279$ to $-0.121$ & $-0.001$ to $-0.000$ & $-19.589$ to $-18.339$\\
+Bonsai & 3100 & $-0.984$ to $-0.534$ & $-5.252$ to $-4.178$ & \textemdash\\
+Garden & 3100 & $-0.721$ to $-0.431$ & $-2.026$ to $-0.647$ & \textemdash\\
+\bottomrule
+\end{tabular*}\par
+\captionof{table}[Immediate effects of individual refinement operations]{Selected stepwise development PSNR differences. Each delta compares the renders immediately before and after that operation. A dash indicates that the opacity reset did not run.}\label{tab:refinement-ops}
+\end{minipage}\end{center}
+
+At step 600 the split accounted for most of the immediate change. At step 3000 the opacity reset dominated. At step 3100 pruning removed large numbers of low-opacity Gaussians and applied the scale threshold for the first time. The archive checks the pre-edit opacity and scale of pruned parents. For example, at that event Bonsai seed 42 removed 42,672 opacity-only and 2,305 scale-only pre-existing Gaussians, plus 538 meeting both rules. The adjacent score changes describe the archived order of operations. Interaction between reset, child survival and subsequent pruning makes a single endpoint insufficient to isolate their individual long-run effects.
+
+The study also matched image tiles within camera on pre-event error, alpha, projected overlap, radius, texture and recent error change. The reset changed support over much of a view, so the matching procedure found no eligible low-exposure reset controls. This absence is a limit on the spatial attribution. It does not remove the observed whole-frame effect immediately after the reset.
+
+\clearpage
+\subsection{Local recovery against a matched continuation}
+Native and no-event branches restored the same Gaussian tensors, Adam state, scheduler, random state and fitting-camera cursor. The no-event branch skipped the selected step-600 refinement event. Both branches then used the same optimizer cameras. The comparison followed the next 99 updates, ending before the next scheduled event. Where the native branch increased error, the excess continued until subsequent optimization recovered it.
+
+For development support $\Omega$, let $e_{n,\Omega}(t)$ and $e_{k,\Omega}(t)$ be the mean squared RGB errors of the native and no-event branches at offset $t$. The diagnostic computes positive excess error as
+\[
+D_{\Omega}=\sum_{t=0}^{99}\max\!\left(e_{n,\Omega}(t)-e_{k,\Omega}(t),0\right).
+\]
+This score measures the accumulated transient cost on that support. At the last probe, native matched or exceeded the no-event branch on full frames in five of eight seed/fold checks and on split-exposed regions in one of eight. The development split and the split-exposure mask answer different questions about recovery.
+
+\reportfigure[Native and no-event refinement recovery]{0.95\linewidth}{figures/refinement_recovery.png}
+  {Development recovery relative to the matching no-event continuation at the first refinement event. The full-frame and split-exposed comparisons retain their original camera-fold support.}{fig:refinement-recovery}
+
+Figure~\ref{fig:refinement-recovery} and the matched-time endpoints bracket different horizons. The former follows one event through the interval before the next, while the time test permits subsequent refinements. The evidence supports testing event timing and local recovery jointly. Choosing a new policy would require additional fixed-camera, matched-state experiments over an extended horizon [\hyperlink{evE13}{E13}].
+
+\clearpage
+\subsection{Sparse-view portability and scoring parity}
+The later DL3DV trial tested whether the existing software could prepare a second dataset family and complete a short run on the same desktop GPU. DL3DV-10K supplies scene-level multi-view data \cite{ref16}. This experiment used the pinned 64-input split from the local benchmark configuration and evaluated 39 held-out views for one scene. It loaded the published camera poses and triangulated the initialization from the fitting RGB images. SIFT and matching considered 246 image pairs, after which the training run completed 2,000 updates with a 512 MiB refinement headroom guard [\hyperlink{evE14}{E14}].
+
+\begin{center}\begin{minipage}{\linewidth}
+\small
+\begin{tabularx}{\linewidth}{@{}p{.40\linewidth}lY@{}}
+\toprule
+\textbf{Stage or final measure} & \textbf{Value} & \textbf{Scope}\\
+\midrule
+RGB and seed preparation & 28.11 s & Includes 24.58 s of matching and triangulation\\
+CUDA training stage & 37.41 s & 2,000 updates at $960\times544$\\
+Held-out scoring and export & 12.27 s & 39 target images and Gaussian PLY export\\
+Total after Python imports & 79.29 s & Excludes downloads and original pose estimation\\
+Final Gaussian count & 174,948 & From 62,058 initialized points\\
+PSNR / SSIM / VGG LPIPS & 29.703 / 0.94514 / 0.16299 & Same scene and target split\\
+\bottomrule
+\end{tabularx}\par
+\captionof{table}[DL3DV sparse-view preparation, training and scoring]{Single-scene sparse-view A05-Abs smoke run on the project workstation.}\label{tab:dl3dv-smoke}
+\end{minipage}\end{center}
+
+The benchmark adapter also scored the archived 2,000-update asset after translating its tensors to the stock checkpoint layout. On the same 39 targets, the reported differences were below $7\times 10^{-8}$ dB in PSNR and $5\times 10^{-9}$ in VGG LPIPS, with equal SSIM. This tests common scoring with equivalent tensors. Training the stock strategy from the same initialization and at the same budgets remains the comparison needed to establish a policy effect on this dataset.
+
+An analogous recorded-pose smoke test exercised a personal RGB sequence with the same view counts and update count. Its inputs used a different image shape and camera source, and setup included the local recorded-pose preparation. These design differences matter for both time and quality. The smoke tests establish that the sparse-view routes can be exercised on the workstation under their stated inputs. Comparison across dataset families requires complete paired per-scene results and fixed evaluation definitions.

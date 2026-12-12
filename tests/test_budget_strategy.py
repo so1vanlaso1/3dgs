@@ -212,6 +212,290 @@ def test_fallback_counts_only_new_cameras_without_changing_base_observations(mon
     assert state["fallback_error"].item() == 2
 
 
+@pytest.mark.parametrize("fraction, eligible_count, step, expected", [
+    (0.25, 2, 1, 1),  # Binding cap funds one extra split.
+    (0.0, 2, 1, 0),   # Opt out.
+    (0.25, 0, 1, 0),  # No demand.
+    (0.25, 2, 2, 0),  # Opacity reset.
+])
+def test_recycling_protects_useful_splats_and_preserves_optimizer_rows(
+    fraction, eligible_count, step, expected,
+):
+    strategy = BudgetStrategy(
+        cap_max=6, refine_start_iter=0, refine_stop_iter=3, refine_every=1,
+        reset_every=2, split_mode="long_axis", recycle_fraction=fraction,
+        recycle_start_iter=1, recycle_min_views=2, error_weight=0,
+    )
+    params, opts = make_params(6)
+    params["means"].data[:, 1] = torch.arange(6)
+    sum(p.sum() for p in params.values()).backward()
+    for opt in opts.values():
+        opt.step()
+        opt.zero_grad()
+    params["opacities"].data[5] = -10
+    state = strategy.initialize_state()
+    strategy._ensure_state(params, state)
+    state.update(grad2d=torch.zeros(6), count=torch.ones(6))
+    state["grad2d"][:eligible_count] = torch.tensor([2., 1.])[:eligible_count]
+    if fraction:
+        # IDs 0/1 can split. Maintain 3 (one strong view) and 4 (too little
+        # evidence). ID 5 is due for ordinary opacity pruning.
+        state["recycle_views"][:] = torch.tensor([2., 2., 2., 2., 1., 2.])
+        state["recycle_coverage"][:] = torch.tensor([0., 0., 1e-6, 2e-5, 0., 0.])
+
+    before = params["means"].detach().clone()
+    assert strategy._grow_gs(params, opts, state, step) == (0, expected)
+    assert len(params["means"]) == 6
+    assert strategy._prune_gs(params, opts, state, step) == 1
+    event = state["growth_history"][-1]
+    assert event.get("recycled", 0) == event["added"] == expected
+    assert event["after"] == event["before"] - event.get("recycled", 0) + event["added"] - 1
+    assert event["after"] == 5
+    for name, opt in opts.items():
+        assert opt.param_groups[0]["params"][0] is params[name]
+        momentum = opt.state[params[name]]["exp_avg"]
+        assert momentum.shape == params[name].shape
+        if expected:
+            assert momentum[:-2].ne(0).all()
+            assert momentum[-2:].eq(0).all()
+    if expected:
+        torch.testing.assert_close(params["means"][:3], before[[1, 3, 4]])
+        torch.testing.assert_close(params["means"][-2:].mean(0), before[0])
+        assert not state["recycle_views"].any()
+        assert not state["recycle_coverage"].any()
+
+
+def test_recycling_uses_peak_coverage_of_distinct_unmasked_views(monkeypatch):
+    ids = torch.tensor([[[[0, 1], [0, 1]]]])
+    weights = torch.tensor([[[[0.2, 0.1], [0.4, 0.05]]]])
+    monkeypatch.setattr(
+        "gsplat.strategy.budget.rasterize_top_contributing_gaussian_ids",
+        lambda **kwargs: (ids, weights),
+    )
+    strategy = BudgetStrategy(
+        refine_start_iter=0, refine_every=4, score_every=1, error_weight=0,
+        split_mode="long_axis", recycle_fraction=0.1, recycle_start_iter=4,
+        reset_every=4,
+    )
+    params, _ = make_params(2)
+    state = strategy.initialize_state()
+    info = dict.fromkeys(("conics", "opacities", "means2d"), torch.empty(0))
+    info.update(isect_offsets=None, flatten_ids=None, width=2, height=1,
+                tile_size=16, gaussian_ids=None)
+    rgb = torch.ones(1, 1, 2, 3)
+    masks = torch.tensor([[[True, False]]])
+    strategy.observe_image(params, state, 1, info, rgb, rgb, masks, camera_ids=[5])
+    strategy.observe_image(params, state, 2, info, rgb, rgb, camera_ids=[5])
+    torch.testing.assert_close(state["recycle_coverage"], torch.tensor([0.1, 0.05]))
+    assert state["recycle_views"].tolist() == [1, 1]
+    strategy.observe_image(params, state, 3, info, rgb, rgb, camera_ids=[9])
+    torch.testing.assert_close(state["recycle_coverage"], torch.tensor([0.3, 0.075]))
+    assert state["recycle_views"].tolist() == [2, 2]
+    strategy.observe_image(params, state, 5, info, rgb, rgb, masks, camera_ids=[5])
+    torch.testing.assert_close(state["recycle_coverage"], torch.tensor([0.1, 0.05]))
+    assert state["recycle_views"].tolist() == [1, 1]
+
+
+def test_multiview_ranking_requires_persistence_and_children_start_without_evidence():
+    strategy = BudgetStrategy(
+        cap_max=5, refine_start_iter=0, refine_stop_iter=3, refine_every=1,
+        error_weight=0, split_mode="long_axis", multiview_weight=4,
+    )
+    params, opts = make_params(4)
+    params["means"].data[:, 0] = torch.arange(4)
+    state = strategy.initialize_state()
+    strategy._ensure_state(params, state)
+    state.update(grad2d=torch.tensor([2., 1., 0., 0.]), count=torch.ones(4))
+    for step in (1, 2):
+        state["allocation_views"][:] = 4
+        state["allocation_high_views"][:] = torch.tensor([3. if step == 2 else 1., 4., 0., 0.])
+        state["allocation_residual"][:] = torch.tensor([10., 1., 0., 0.])
+        strategy._grow_gs(params, opts, state, step)
+    assert len(params["means"]) == 5
+    torch.testing.assert_close(params["means"][-2:, 0].mean(), torch.tensor(1.))
+    assert state["growth_history"][-1]["persistent_selected"] == 1
+    assert state["allocation_streak"].tolist() == [1, 0, 0, 0, 0]
+
+
+def test_multiview_attribution_uses_first_camera_and_ignores_masked_error(monkeypatch):
+    ids = torch.tensor([[[[0, 1], [0, 1]]]])
+    weights = torch.tensor([[[[0.6, 0.3], [0.9, 0.1]]]])
+    monkeypatch.setattr(
+        "gsplat.strategy.budget.rasterize_top_contributing_gaussian_ids",
+        lambda **kwargs: (ids, weights),
+    )
+    strategy = BudgetStrategy(multiview_weight=1., refine_start_iter=0, score_every=1)
+    params, _ = make_params(2)
+    state = strategy.initialize_state()
+    info = dict.fromkeys(("conics", "opacities", "means2d"), torch.empty(0))
+    info.update(isect_offsets=None, flatten_ids=None, width=2, height=1,
+                tile_size=16, gaussian_ids=None)
+    truth = torch.zeros(1, 1, 2, 3)
+    prediction = torch.tensor([[[[0.02] * 3, [1.] * 3]]])
+    mask = torch.tensor([[[True, False]]])
+    strategy.observe_image(params, state, 1, info, prediction, truth, mask, camera_ids=[5])
+    strategy.observe_image(params, state, 2, info, prediction, truth, camera_ids=[5])
+    strategy.observe_image(params, state, 3, info, prediction, truth, camera_ids=[9])
+    assert state["score_count"].tolist() == [3, 3]
+    assert state["allocation_views"].tolist() == [2, 2]
+    assert state["allocation_high_views"].tolist() == [1, 1]
+    torch.testing.assert_close(state["allocation_overlap"], torch.tensor([0., 2.]))
+
+
+def test_compression_enforces_budget_and_prioritizes_edge_preservation():
+    strategy = BudgetStrategy(
+        cap_max=6, refine_start_iter=0, refine_stop_iter=7, refine_every=1,
+        split_mode="long_axis", recycle_fraction=0.1, contribution_pruning=True,
+        compression_peak_iter=2, compression_schedule=((3, 6), (4, 4), (6, 3)),
+    )
+    params, opts = make_params(6)
+    params["means"].data[:, 0] = torch.arange(6)
+    state = strategy.initialize_state()
+    strategy._ensure_state(params, state)
+    state.update(grad2d=torch.zeros(6), count=torch.ones(6))
+    assert [strategy.target_count(2, s) for s in (0, 2, 3, 4, 6, 8)] == [2, 6, 6, 4, 3, 3]
+    # These splats appear weak by opacity/coverage, but they cover visible edges.
+    params["opacities"].data[:3] = -1
+    for step in (4, 6):
+        state["allocation_views"].fill_(3)
+        state["allocation_edge"][:3] = 0.15
+        assert strategy._grow_gs(params, opts, state, step) == (0, 0)
+        assert strategy._prune_gs(params, opts, state, step) == 0
+    assert params["means"][:, 0].tolist() == [0, 1, 2]
+    assert [e["compressed"] for e in state["growth_history"]] == [2, 1]
+    assert [e["compression_protected_removed"] for e in state["growth_history"]] == [0, 0]
+    assert all(opt.param_groups[0]["params"][0] is params[k] for k, opt in opts.items())
+
+
+def test_adaptive_growth_reserves_new_slots_for_persistent_error():
+    strategy = BudgetStrategy(
+        cap_max=10, refine_start_iter=0, refine_stop_iter=8, refine_every=1,
+        split_mode="long_axis", error_weight=0, multiview_weight=1,
+        adaptive_warmup=(1, 6), adaptive_growth_fraction=0.4,
+    )
+    params, opts = make_params(6)
+    params["means"].data[:, 0] = torch.arange(6)
+    state = strategy.initialize_state()
+    strategy._ensure_state(params, state)
+    for step, supported in enumerate(((), (1, 2, 3), (1, 2, 3), (), range(8), range(8), range(10)), 1):
+        n = len(params["means"])
+        state.update(grad2d=torch.ones(n), count=torch.ones(n))
+        state["grad2d"][0] = 100
+        state["allocation_views"].fill_(3)
+        state["allocation_high_views"][list(supported)] = 3
+        state["allocation_residual"][list(supported)] = 0.1
+        strategy._grow_gs(params, opts, state, step)
+        if step == 3:
+            # The high-gradient parent at x=0 loses to persistent error.
+            assert params["means"][0, 0].item() == 0
+            assert state["growth_history"][-1]["persistent_selected"] == 2
+        assert len(params["means"]) == state["growth_history"][-1]["target"]
+    assert [e["target"] for e in state["growth_history"]] == [6, 6, 8, 8, 8, 10, 10]
+    assert [e["adaptive_slots"] for e in state["growth_history"][1:]] == [0, 2, 0, 0, 2, 0]
+
+
+def test_adaptive_growth_uses_ordinary_candidates_without_persistent_votes():
+    strategy = BudgetStrategy(
+        cap_max=11, refine_start_iter=0, refine_stop_iter=7, refine_every=1,
+        split_mode="long_axis", error_weight=0, multiview_weight=1,
+        adaptive_warmup=(1, 8), adaptive_growth_fraction=0.25,
+        adaptive_candidate_fraction=0.5,
+    )
+    params, opts = make_params(6)
+    state = strategy.initialize_state()
+    strategy._ensure_state(params, state)
+
+    # First underfill the warmup, then use existing headroom before opening slots.
+    for step, candidate_count in enumerate((0, 4, 8, 10, 11, 0), start=1):
+        n = len(params["means"])
+        assert candidate_count <= n
+        state.update(grad2d=torch.zeros(n), count=torch.ones(n))
+        state["grad2d"][:candidate_count] = 1
+        strategy._grow_gs(params, opts, state, step)
+
+    events = state["growth_history"][1:]
+    assert [e["target"] for e in events] == [8, 10, 11, 11, 11]
+    assert [e["adaptive_slots"] for e in events] == [0, 2, 1, 0, 0]
+    assert [e["adaptive_capacity_demand"] for e in events] == [0, 4, 5, 6, 0]
+    assert all(e["persistent_selected"] == 0 for e in events)
+    assert len(params["means"]) == 11
+
+
+def test_contribution_donors_protect_edges_streaks_and_strong_views():
+    strategy = BudgetStrategy(
+        cap_max=6, split_mode="long_axis", recycle_fraction=0.5, recycle_start_iter=1,
+        contribution_pruning=True,
+    )
+    params, _ = make_params(6)
+    state = strategy.initialize_state()
+    strategy._ensure_state(params, state)
+    state["recycle_views"].fill_(3)
+    state["recycle_coverage"][:] = torch.tensor([0., 0., 1e-7, 1e-7, 2e-6, 2e-5])
+    state["allocation_edge"][2] = 0.2
+    state["allocation_streak"][3] = 2
+    eligible = torch.tensor([True, True, False, False, False, False])
+    donors, candidates = strategy._recycling_donors(params, state, eligible, 20, 6, 2)
+    assert candidates == 1
+    assert donors.tolist() == [4]
+
+
+def test_fused_recycling_matches_separate_parameter_and_scene_edits():
+    from gsplat.scene import GaussianScene
+
+    def grow(fused):
+        strategy = BudgetStrategy(
+            cap_max=5, refine_start_iter=0, refine_stop_iter=2, refine_every=1,
+            split_mode="long_axis", error_weight=0, recycle_fraction=0.4,
+            recycle_start_iter=1, fused_recycling=fused,
+        )
+        params, _ = make_params(5)
+        scene = GaussianScene.from_splats(params, id="test")
+        params = scene.splats
+        scene.signal["lineage"] = torch.arange(5)
+        opts = {k: torch.optim.Adam([v]) for k, v in params.items()}
+        sum(p.sum() for p in params.values()).backward()
+        for opt in opts.values():
+            opt.step()
+            opt.zero_grad()
+        state = strategy.initialize_state()
+        strategy._ensure_state(params, state)
+        state.update(grad2d=torch.tensor([1., 0., 5., 0., 0.]), count=torch.ones(5))
+        state["recycle_views"][:] = torch.tensor([3., 3., 3., 4., 1.])
+        state["recycle_coverage"][:] = torch.tensor([0., 2e-6, 0., 1e-6, 0.])
+        assert strategy._grow_gs(params, opts, state, 1, scene) == (0, 2)
+        assert scene.signal["lineage"].tolist() == [4, 0, 2, 0, 2]
+        return {key: (value, opts[key].state[value]["exp_avg"]) for key, value in params.items()}
+
+    original, fused = grow(False), grow(True)
+    torch.testing.assert_close(original, fused, rtol=0, atol=0)
+
+
+def test_convergence_mask_refreshes_and_split_probe_revisits_matching_pixels():
+    from gsplat.strategy.allocation import SplitResidualProbe
+
+    strategy = BudgetStrategy(multiview_weight=1, converged_refresh_every=5)
+    params, _ = make_params(3)
+    state = strategy.initialize_state()
+    strategy._ensure_state(params, state)
+    state["allocation_converged"][:] = torch.tensor([2, 1, 0])
+    visible = torch.tensor([True, True, False])
+    assert strategy.optimizer_visibility(state, 6, visible).tolist() == [False, True, False]
+    assert strategy.optimizer_visibility(state, 10, visible).tolist() == visible.tolist()
+    assert strategy.optimizer_visibility(state, strategy.refine_stop_iter, visible).tolist() == visible.tolist()
+
+    probe = SplitResidualProbe(1)
+    truth = torch.zeros(1, 1, 2, 3)
+    prediction = torch.tensor([[[[0.7] * 3, [0.2] * 3]]])
+    probe.sample(10, [1], torch.tensor([[[[0], [1]]]]), prediction.mean(-1))
+    probe.mark_split(10, torch.tensor([True, False]))
+    probe.revisit(11, [2], prediction * 0.5, truth, 5, 100)
+    assert not probe.records
+    probe.revisit(12, [1], prediction * 0.5, truth, 5, 100)
+    assert len(probe.records) == 1
+    assert probe.records[0]["pixels"] == 1
+    assert probe.records[0]["after_l1"] == pytest.approx(0.35)
+
+
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required")
 @pytest.mark.parametrize("packed", [True, False])
 def test_absgrad_recovers_cancelled_pixel_gradients_in_budget_strategy(packed):

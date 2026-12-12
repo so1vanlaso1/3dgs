@@ -13,6 +13,6 @@ All ten primary benchmark arms yielded polygon meshes. On Room, the depth-curvat
 All ten matched raw-mesh edits persisted after reopening. The separate cleaned public Room demonstration and the fresh replay both preserved the tabletop lift in Blender, at $0.040$ normalized units. Open boundaries remain in the edited asset. These tests establish local edit persistence [\hyperlink{evE6}{E6}, \hyperlink{evE10}{E10}].
 
 \subsection{Follow-up experiments}
-Run the frozen policy on a second dataset family and vary the split operator and ranking jointly under absolute gradients. Repeated measurements on another GPU would quantify hardware-dependent training time.
+In the later native-versus-frozen continuations, the early penalty from native refinement gave way to a higher score at both matched time budgets. The separate fixed-state branches show that local split-exposed regions can remain behind after full-frame quality recovers. The sparse-view DL3DV smoke run validated a second dataset path. A paired stock training comparison on that path remains open [\hyperlink{evE13}{E13}, \hyperlink{evE14}{E14}].
 
-Evaluate completeness and dimensional error against surveyed geometry with known scale, including depth edges filtered from the matte comparison. Vary render resolution, fusion truncation and crop independently at fixed checkpoints. Verify additional editing operations with explicit dimensional tolerances.
+The next phase pairs refinement strategies on sparse-view inputs, measures surveyed geometry and verifies dimensioned edits.

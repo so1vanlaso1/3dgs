@@ -217,6 +217,7 @@ The cube and default grid settings are shared within a scene pair because both u
 
 The implementation uses \texttt{UniformTSDFVolume} with RGB8 color and passes the world-to-camera inverse to the integrator. It exports PLY with vertex colors and normals and an OBJ suitable for standard editors. It rejects empty geometry, verifies finite vertices and reloads the PLY to check counts. The report saves the checkpoint digest, camera identities, occupancy support, grid and topology. A known-plane check justified using the uniform backend after the previous scalable backend returned an empty result on the same host. The fixed-truncation sensitivity study uses the identical uniform path with finer and coarser grids [\hyperlink{evE5}{E5}, \hyperlink{evE9}{E9}].
 
+\clearpage
 \subsection{Mesh cleanup and Blender verification}
 The raw meshes use the same topology measurements before design cleanup. An edge incident to one face indicates an open boundary; incidence above two is an edge-level nonmanifold condition. Connected components use face adjacency through edges. These checks are computed on the loaded mesh. A watertight surface also requires closed boundaries and additional manifold and intersection conditions. Area or face fraction of the largest component helps distinguish many small fragments from a split in the bulk surface. A small component can be an intended object or an artifact.
 

@@ -342,15 +342,7 @@ class DefaultStrategy(Strategy):
             )
         return n_dupli, n_split
 
-    @torch.no_grad()
-    def _prune_gs(
-        self,
-        params: Union[Dict[str, torch.nn.Parameter], torch.nn.ParameterDict],
-        optimizers: Dict[str, torch.optim.Optimizer],
-        state: Dict[str, Any],
-        step: int,
-        scene: Scene | None = None,
-    ) -> int:
+    def _prune_mask(self, params, state, step):
         is_prune = torch.sigmoid(params["opacities"].flatten()) < self.prune_opa
         if step > self.reset_every:
             is_too_big = (
@@ -367,6 +359,18 @@ class DefaultStrategy(Strategy):
 
             is_prune = is_prune | is_too_big
 
+        return is_prune
+
+    @torch.no_grad()
+    def _prune_gs(
+        self,
+        params: Union[Dict[str, torch.nn.Parameter], torch.nn.ParameterDict],
+        optimizers: Dict[str, torch.optim.Optimizer],
+        state: Dict[str, Any],
+        step: int,
+        scene: Scene | None = None,
+    ) -> int:
+        is_prune = self._prune_mask(params, state, step)
         n_prune = is_prune.sum().item()
         if n_prune > 0:
             remove(

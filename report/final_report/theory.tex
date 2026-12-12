@@ -51,7 +51,11 @@ Perspective projection is nonlinear. Let $(x,y,z)$ now denote a Gaussian center 
  0&f_y/z&-f_yy/z^2
  \end{bmatrix}.
 \end{equation}
-To first order, perturbations are transformed by $JR_{cw}$, so the footprint covariance is $JR_{cw}\Sigma_i R_{cw}^{\top}J^\top$, up to the rasterizer's footprint treatment. The off-diagonal terms determine the orientation of the ellipse. At a pixel, the model multiplies the Gaussian's learned opacity by its evaluated footprint. The CUDA rasterizer bins screen-space footprints into tiles and composites covered pixels in depth order. It evaluates only projected entries that can contribute, and the packed interface records their Gaussian IDs \cite{ref5}.
+To first order, $JR_{cw}$ transforms perturbations. The projected covariance, before rasterizer adjustments, is
+\[
+\Sigma_{\mathrm{image}} = JR_{cw}\Sigma_i R_{cw}^{\top}J^\top.
+\]
+The off-diagonal terms determine the ellipse orientation. At a pixel, the model multiplies the Gaussian's learned opacity by its evaluated footprint. The CUDA rasterizer bins footprints into screen tiles and composites covered pixels in depth order. It evaluates projected entries that can contribute, and the packed interface records their Gaussian IDs \cite{ref5}.
 
 Let $\alpha_i(p)$ denote the effective alpha and $c_i$ the evaluated color from primitive $i$ in one camera. For front-to-back contributors,
 \begin{align}
@@ -91,6 +95,7 @@ The contributing set $\mathcal V(X)$ excludes unsupported and occluded samples a
 
 An observation can already blur a thin feature due to depth averaging or low-resolution rendering. Fusion can broaden or suppress the feature further if the truncation band covers two nearby surfaces or if a gap spans too few voxels. Conversely, a finer grid can expose holes or tiny fragments that a coarse grid bridges. A denser mesh is therefore an ambiguous outcome. The fixed-checkpoint sweep in Section~\ref{sec:grid-results} changes grid spacing while holding the fusion cameras and truncation distance fixed. It estimates sensitivity to discretization under the existing depth sampling, crop and visibility policy.
 
+\clearpage
 \subsection{Related methods and the research gap}\label{sec:related}
 Table~\ref{tab:related} identifies which stages reuse prior methods and which choices are evaluated here. SfM supplies consistency in image projection and sparse structure. NeRF and 3DGS supply view synthesis. AbsGS modifies the statistic used for densification. Budget-aware methods change the distribution of new primitives under resource constraints. Surface-oriented methods constrain the representation or renderer before extracting geometry.
 

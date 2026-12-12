@@ -1,7 +1,7 @@
 \phantomsection
 \section*{Appendix A. Reproduce the Public Room Pipeline}
 \addcontentsline{toc}{section}{Appendix A. Reproduce the Public Room Pipeline}
-Extract \path{final_report_supplement.zip} and open PowerShell at its root. Configure Python~3.12, PyTorch, CUDA~12.8 and MSVC in an x64 developer shell by following \path{report/final_report/REPRODUCE.md}. The public data come from the official Mip-NeRF 360 archive. The supplement supplies the project source, the fitting order and the verified Room edit [\hyperlink{evE10}{E10}].
+Extract the report supplement ZIP and open PowerShell at its root. Configure Python~3.12, PyTorch, CUDA~12.8 and MSVC in an x64 developer shell using \path{report/final_report/REPRODUCE.md}. The public data come from the official Mip-NeRF 360 archive. The supplement supplies the source, fitting order and verified Room edit [\hyperlink{evE10}{E10}].
 
 The upstream archive was fetched again into an empty preparation directory. The fresh preparation matched all 311 existing factor-two photo files, the three original COLMAP binaries and the five files in the prepared sparse model byte for byte. The ordered fitting indices are shipped with the report. The benchmark dataset audit supplies the fitting and held-out identities [\hyperlink{evE1}{E1}, \hyperlink{evE10}{E10}].
 
@@ -41,7 +41,6 @@ Editing & \texttt{room\_tabletop\_edited.blend}, \texttt{design\_reopen.json} & 
 \captionof{table}[Expected outputs and checks for a complete Room run]{Files that identify a complete public Room run.}\label{tab:replay-artifacts}
 \end{minipage}\end{center}
 
-\clearpage
 \input{room_replay_interpretation}
 
 \subsection*{A.2. Replay the controlled studies}
