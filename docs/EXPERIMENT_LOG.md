@@ -6456,3 +6456,72 @@ The user tried that checkout repair on Linux. It left `examples/simple_trainer.p
 The revised check stopped before writing because `gsplat/strategy/ops.py` differs beyond line endings from the archived A06 source hash. On the current Windows `audit` checkout at `f7cc9bc9cf9bd395cc7cbefac8955f4d97333afe`, that file matches the frozen A06 hash. Thus the Linux checkout likely has a different commit or local edit for this file; inspect `git status`, its diff, and `HEAD` before restoring anything. Do not bypass or update the A06 source hash to force preflight.
 
 The user reported the same `HEAD` commit, with LF and CRLF transformed Git blob hashes `4fbc2c4d7a241b96ba453a63995fde185a7b1a5790996bb12c19ab3fb3e03a9b` and `67bef76d255e143eeff318470b1260c3d1f45becb38d3d7c694791fc5b1ded5d`, neither equal to archived raw hash `20f863b7acded2894abb05eeee22adbce1c3462154a827dee641e12da154550f`. The archived Windows working file uses mixed line endings, so neither homogeneous LF nor CRLF reconstruction can reproduce its raw digest. Added `scripts/a06_source_hashes_lf.json`, generated only after every Windows source matched its frozen raw A06 digest, and updated `a07_stage2.py` to accept either the original raw hash or its recorded LF-normalized content hash. Added the sidecar to the A07 registered source list. This preserves the original frozen hashes and still rejects content changes. Linux preflight and training have not yet been run.
+
+#### 2026-12-13 — Fresh Linux checkout for the A07 preflight
+
+Verified that GitHub's `audit` branch points to `012d33c6670a7787d3757ad5e7464df6620aab3e`. All 14 source blobs at that revision match the published LF-normalized A06 digests. The local A07 plan and split checks passed for all eight scenes against the saved images and COLMAP files. The remote CUDA preflight remains unverified.
+
+On Calypso, use the existing Linux checkout as the source of the environment and inputs. Set `old` to its actual path.
+
+```bash
+old="$HOME/Downloads/3dgs/3dgs"
+git clone --depth 1 --branch audit --recurse-submodules https://github.com/so1vanlaso1/3dgs.git "$HOME/3dgs-a07"
+cd "$HOME/3dgs-a07"
+mkdir -p results
+ln -s "$old/.venv" .venv
+ln -s "$old/data" data
+ln -s "$old/results/a06_growth_repair_all9_uncapped" results/
+export CUDA_HOME=/usr/local/cuda-12.8 TORCH_CUDA_ARCH_LIST=8.6 MAX_JOBS="$(nproc)"
+./.venv/bin/python -u ./scripts/a07_generalize.py --check
+```
+
+Git ignores the environment, datasets and A06 archive. For a host that needs the inputs copied, the A07 runner reads the archived `protocol.json`, each selected `datasets/<scene>.json` and `runs/<job-id>/config.json`, and the original eight prepared `data/<scene>_factor{2,4}` directories. The A06 checkpoints are unnecessary for this runner. The check ends with `Frozen GPU check passed bicycle` followed by the fitted cutoff. It runs a Bicycle CUDA forward/backward probe without optimizer updates. The first check can compile the CUDA extension. The full campaign uses `--run` with two visible GPUs.
+
+If the Linux host needs a fresh `.venv`, create it in the clone in place of the environment symlink. With Python 3.11–3.13, CUDA Toolkit 12.8 and a compatible C++ compiler available, use the benchmark's dependency list from the repository root. The CUDA architecture below is for the RTX A6000.
+
+```bash
+export CUDA_HOME=/usr/local/cuda-12.8 TORCH_CUDA_ARCH_LIST=8.6 MAX_JOBS="$(nproc)"
+export PATH="$CUDA_HOME/bin:$PATH"
+python3 -m venv .venv
+./.venv/bin/python - <<'PY'
+import subprocess
+import sys
+
+from scripts.run_a05_mip360 import FUSED_SSIM, PACKAGES, TORCH_PACKAGES
+
+pip = [sys.executable, "-m", "pip", "install"]
+subprocess.run([*pip, "--index-url", "https://download.pytorch.org/whl/cu128", *TORCH_PACKAGES], check=True)
+subprocess.run([*pip, *PACKAGES], check=True)
+subprocess.run([*pip, "--no-build-isolation", "--no-deps", FUSED_SSIM], check=True)
+PY
+```
+
+#### 2026-12-13 — Calypso missing prepared Room data
+
+The user's fresh clone checked out both pinned submodules and passed the A06 source hash gate. The preflight then stopped opening `data/room_factor2/sparse/0/cameras.bin`, before CUDA work. The linked data directory therefore did not supply the required Room file. The trace established that the A06 protocol and Room manifest were readable. Availability of the other remote inputs remained unknown.
+
+Created `results/a07_transfer/a07-inputs.tar` from the local A06 inputs. The archive contains the 1,648 images, 40 COLMAP binaries, eight preparation manifests, eight A06 dataset manifests, eight A06 run configs and the original A06 protocol. Verified all 1,713 tar members against the frozen data digests or the local metadata digests. It is 2,101,893,120 bytes with SHA-256 `a688cfc227377e8f4b825ca143be9d656b6467de5b084499e088be572588b5dc`. The bundle omits the redundant downloaded source copies, checkpoints and Python environment. Upload it to Calypso, extract into a new directory and repoint the new checkout's two input symlinks before rerunning `--check`. The bundle has been verified locally and awaits transfer. No remote GPU check or training has completed.
+
+The user reported uploading the bundle to the remote repository root. From `~/3dgs-a07`, use `tar -xf ./a07-inputs.tar -C "$inputs"` with a fresh extraction directory, then repoint the existing `data` and `results/a06_growth_repair_all9_uncapped` symlinks to the extracted directories and rerun `--check`. Extraction and the GPU check remain unverified.
+
+The next Calypso command confirmed that both input paths were symlinks and stopped because `~/3dgs-a07/a07-inputs.tar` did not exist under that name. The chained link updates and GPU check did not run. The recovery command searches the Calypso home directory for the exact bundle size, verifies the published SHA-256, then extracts and links the matching bundle. Remote bundle location remains unknown.
+
+The user then located the uploaded bundle at `/home/calypso/Downloads/3dgs/3dgs/a07-inputs.tar`. Use that absolute path for checksum verification and extraction while keeping the fresh checkout at `~/3dgs-a07`. The remote checksum, extraction and CUDA preflight have yet to be confirmed.
+
+#### 2026-12-13 — Calypso input checks passed and the selected Python lacked Torch
+
+The user reported a successful bundle checksum, extraction and all eight CPU schedule summaries. This confirms the A06 source and dataset hash checks passed for all scenes. The Bicycle CUDA probe then stopped at `import torch` under `~/3dgs-a07/.venv/bin/python`. The prompt showed both `.venv` and Conda `base`; the explicit executable still selected `.venv`. The earlier A6000 receipt records `/home/calypso/miniconda3/bin/python` with PyTorch `2.9.1+cu128`. Probe that interpreter first and check the existing Conda and benchmark environments if needed. Rerun `--check` with the exact executable that passes the CUDA import probe. Remote CUDA preflight and training remain unverified.
+
+The next Calypso run confirmed that `/home/calypso/miniconda3/bin/python` has PyTorch `2.9.1+cu128` and sees two CUDA GPUs. It built the gsplat CUDA extension in 102.49 seconds. The Bicycle probe then stopped before initialization because `nerfview.render_panel` imports `splines`, which was absent from that interpreter. `splines` is declared in both `examples/requirements.txt` and the benchmark runner's managed dependency list. Install `splines` with the Miniconda interpreter's `-m pip`, then retry the same `--check`. The probe and training remain unverified.
+
+#### 2026-12-13 — Calypso A07 preflight passed
+
+The user installed `splines==0.3.3` into `/home/calypso/miniconda3/bin/python` and reran `a07_generalize.py --check` from `~/3dgs-a07` with CUDA Toolkit 12.8 and architecture 8.6. All eight input and schedule checks completed. Bicycle parsed 194 images, initialized 54,275 Gaussians and printed `Frozen GPU check passed bicycle 0.41612356659867455`. This completes the remote preflight without optimizer updates. Two CUDA GPUs were visible in the preceding interpreter probe. Full eight-scene training and scoring have yet to start.
+
+#### 2026-12-13 — Calypso A07 scoring stopped on cross-GPU pairs
+
+The user reported all 16 workers dispatched across two GPU lanes with 32 CPU threads per lane. The launcher finished waiting on the worker lanes and reached the first scoring call, which rejected a comparison identity mismatch. The launcher paired each scene across physical GPU indices 0 and 1 in the transcript, while the original scorer requires an identical physical GPU UUID in both receipts. The GPU split explains the failing gate. Additional receipt differences and PASS counts remain unverified on Calypso.
+
+Added [the recovery runner](../scripts/recover_a07_generalization.py) without changing the registered trainer or scorer. Its default audit verifies the original protocol, checkpoints, split and evaluation hashes and only accepts a pair for recovery when the recorded GPU is the sole difference besides the arm name. With `--run`, it preserves the original campaign and its A0 receipts, reruns only affected Uniform arms on their A0's physical GPU and writes the original strict scoring outputs under `results/a07_generalization_matched`. Already matched arms and completed same-GPU recovery receipts can be reused. The two GPUs can recover different scenes concurrently.
+
+Verified a synthetic CPU fixture against the original scorer with mocked GPU processes and Windows symlink creation. The fixture identified a UUID-only mismatch, rejected a simultaneous camera-order change, selected the original A0 device, preserved the original receipt and protocol, wrote the strict score, and skipped a recovered arm on retry. The real Calypso audit, same-GPU replays and their scores remain pending.
