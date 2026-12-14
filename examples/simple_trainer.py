@@ -55,12 +55,12 @@ from torch.utils.tensorboard import SummaryWriter
 from torchmetrics.image import PeakSignalNoiseRatio, StructuralSimilarityIndexMeasure
 from torchmetrics.image.lpip import LearnedPerceptualImagePatchSimilarity
 from typing_extensions import Literal, assert_never
-from utils import AppearanceOptModule, CameraOptModule, knn, rgb_to_sh, set_random_seed
+from splat_initialization import create_splats_with_optimizers
+from utils import AppearanceOptModule, CameraOptModule, rgb_to_sh, set_random_seed
 
 from gsplat import export_splats
 from gsplat.compression import PngCompression
 from gsplat.distributed import cli
-from gsplat.optimizers import SelectiveAdam
 from gsplat.rendering import rasterization, RasterizeMode
 
 try:
@@ -75,6 +75,7 @@ except ModuleNotFoundError as e:
 from gsplat.cuda._wrapper import CameraModel
 from gsplat.strategy import BudgetStrategy, DefaultStrategy, MCMCStrategy
 from gsplat.surface import surface_depth_loss
+from gsplat.robust_sensor_depth import protected_sensor_depth
 from gsplat_viewer import GsplatViewer, GsplatRenderTabState
 from nerfview import CameraState, RenderTabState, apply_float_colormap
 
@@ -87,6 +88,11 @@ class Config:
     # Replay a saved list of training-set image indices for paired experiments.
     camera_sequence_path: Optional[str] = None
     record_experiment: bool = False
+    # Optional elapsed training-time validation targets on a headless single GPU.
+    # Time spent in validation is excluded. Regular final evaluation still saves RGB pairs.
+    timed_eval_seconds: List[float] = field(default_factory=list)
+    # Record elapsed training at regular evaluations without scheduling extra renders.
+    measure_training_time: bool = False
     # Disable viewer
     disable_viewer: bool = False
     # Path to the .pt files. If provide, it will skip training and run evaluation only.
@@ -153,6 +159,7 @@ class Config:
     # memory, instead of decoding one image per step (COLMAP data only). Costs
     # the decoded training set in host memory on every rank.
     cache_images: bool = False
+    image_cache_workers: int = 4
     # Zero avoids Windows worker spawning and duplicated dataset state.
     data_workers: int = 4
     # Steps to evaluate the model
@@ -266,6 +273,10 @@ class Config:
     depth_lambda: float = 1e-2
     # Weight sensor observations by their per-sample evidence confidence.
     depth_confidence: bool = False
+    # Minimum supported predicted Z in meters for a calibrated metric dataset.
+    sensor_min_pred_depth_m: float = 0.0
+    # Optional log1p penalty scale in inverse meters on supported predictions.
+    sensor_residual_scale_inv_m: float = 0.0
     # Optional opacity prior at supported sensor-depth observations only.
     sensor_alpha_lambda: float = 0.0
     # Experimental edge-aware curvature prior on expected rendered log-depth.
@@ -310,99 +321,6 @@ class Config:
             assert_never(strategy)
 
 
-def create_splats_with_optimizers(
-    parser: Parser,
-    init_type: str = "sfm",
-    init_num_pts: int = 100_000,
-    init_extent: float = 3.0,
-    init_opacity: float = 0.1,
-    init_scale: float = 1.0,
-    means_lr: float = 1.6e-4,
-    scales_lr: float = 5e-3,
-    opacities_lr: float = 5e-2,
-    quats_lr: float = 1e-3,
-    sh0_lr: float = 2.5e-3,
-    shN_lr: float = 2.5e-3 / 20,
-    scene_scale: float = 1.0,
-    sh_degree: int = 3,
-    sparse_grad: bool = False,
-    visible_adam: bool = False,
-    batch_size: int = 1,
-    feature_dim: Optional[int] = None,
-    device: str = "cuda",
-    world_rank: int = 0,
-    world_size: int = 1,
-) -> Tuple[torch.nn.ParameterDict, Dict[str, torch.optim.Optimizer]]:
-    if init_type == "sfm" or init_type == "lidar":
-        points = torch.from_numpy(parser.points).float()
-        rgbs = torch.from_numpy(parser.points_rgb / 255.0).float()
-    elif init_type == "random":
-        points = init_extent * scene_scale * (torch.rand((init_num_pts, 3)) * 2 - 1)
-        rgbs = torch.rand((init_num_pts, 3))
-    else:
-        raise ValueError("Please specify a correct init_type: sfm, random, or lidar")
-
-    # Initialize the GS size to be the average dist of the 3 nearest neighbors
-    dist2_avg = (knn(points, 4)[:, 1:] ** 2).mean(dim=-1)  # [N,]
-    dist_avg = torch.sqrt(dist2_avg)
-    scales = torch.log(dist_avg * init_scale).unsqueeze(-1).repeat(1, 3)  # [N, 3]
-
-    # Distribute the GSs to different ranks (also works for single rank)
-    points = points[world_rank::world_size]
-    rgbs = rgbs[world_rank::world_size]
-    scales = scales[world_rank::world_size]
-
-    N = points.shape[0]
-    quats = torch.rand((N, 4))  # [N, 4]
-    opacities = torch.logit(torch.full((N,), init_opacity))  # [N,]
-
-    params = [
-        # name, value, lr
-        ("means", torch.nn.Parameter(points), means_lr * scene_scale),
-        ("scales", torch.nn.Parameter(scales), scales_lr),
-        ("quats", torch.nn.Parameter(quats), quats_lr),
-        ("opacities", torch.nn.Parameter(opacities), opacities_lr),
-    ]
-
-    if feature_dim is None:
-        # color is SH coefficients.
-        colors = torch.zeros((N, (sh_degree + 1) ** 2, 3))  # [N, K, 3]
-        colors[:, 0, :] = rgb_to_sh(rgbs)
-        params.append(("sh0", torch.nn.Parameter(colors[:, :1, :]), sh0_lr))
-        params.append(("shN", torch.nn.Parameter(colors[:, 1:, :]), shN_lr))
-    else:
-        # features will be used for appearance and view-dependent shading
-        features = torch.rand(N, feature_dim)  # [N, feature_dim]
-        params.append(("features", torch.nn.Parameter(features), sh0_lr))
-        colors = torch.logit(rgbs)  # [N, 3]
-        params.append(("colors", torch.nn.Parameter(colors), sh0_lr))
-
-    splats = torch.nn.ParameterDict({n: v for n, v, _ in params}).to(device)
-    # Scale learning rate based on batch size, reference:
-    # https://www.cs.princeton.edu/~smalladi/blog/2024/01/22/SDEs-ScalingRules/
-    # Note that this would not make the training exactly equivalent, see
-    # https://arxiv.org/pdf/2402.18824v1
-    BS = batch_size * world_size
-    optimizer_class = None
-    if sparse_grad:
-        optimizer_class = torch.optim.SparseAdam
-    elif visible_adam:
-        optimizer_class = SelectiveAdam
-    else:
-        optimizer_class = torch.optim.Adam
-    optimizers = {
-        name: optimizer_class(
-            [{"params": splats[name], "lr": lr * math.sqrt(BS), "name": name}],
-            eps=1e-15 / math.sqrt(BS),
-            # TODO: check betas logic when BS is larger than 10 betas[0] will be zero.
-            betas=(1 - BS * (1 - 0.9), 1 - BS * (1 - 0.999)),
-            fused=True,
-        )
-        for name, _, lr in params
-    }
-    return splats, optimizers
-
-
 class Runner:
     """Engine for training and testing."""
 
@@ -416,6 +334,11 @@ class Runner:
         self.local_rank = local_rank
         self.world_size = world_size
         self.device = f"{cfg.backend}:{local_rank}"
+        if isinstance(cfg.strategy, BudgetStrategy):
+            if cfg.patch_size is not None and cfg.strategy.split_probe_pixels:
+                raise ValueError("Split residual probes require full training images")
+            if cfg.strategy.converged_refresh_every and not cfg.visible_adam:
+                raise ValueError("Converged-region skipping requires visible Adam")
 
         # Where to dump results.
         os.makedirs(cfg.result_dir, exist_ok=True)
@@ -438,6 +361,13 @@ class Runner:
             raise ValueError("sensor_depth_dir requires depth_loss and the colmap backend")
         if cfg.depth_confidence and not cfg.sensor_depth_dir:
             raise ValueError("depth_confidence requires sensor_depth_dir")
+        if not (math.isfinite(cfg.sensor_min_pred_depth_m) and cfg.sensor_min_pred_depth_m >= 0
+                and math.isfinite(cfg.sensor_residual_scale_inv_m) and cfg.sensor_residual_scale_inv_m >= 0):
+            raise ValueError("Sensor depth limits must be finite and nonnegative")
+        if cfg.sensor_min_pred_depth_m and not cfg.depth_confidence:
+            raise ValueError("The predicted depth limit requires calibrated sensor confidence")
+        if cfg.sensor_residual_scale_inv_m and not cfg.sensor_min_pred_depth_m:
+            raise ValueError("The robust residual requires a positive predicted depth limit")
         if cfg.sensor_alpha_lambda < 0 or (cfg.sensor_alpha_lambda and not cfg.depth_confidence):
             raise ValueError("sensor_alpha_lambda must be nonnegative and requires depth_confidence")
         if cfg.data_type == "ncore":
@@ -899,7 +829,7 @@ class Runner:
 
         if cfg.cache_images:
             # before the loader starts its workers, which then share the cache
-            self.trainset.preload_images()
+            self.trainset.preload_images(num_workers=cfg.image_cache_workers)
         loader_generator = None
         if cfg.independent_sampling:
             loader_generator = torch.Generator().manual_seed(cfg.seed + 104729)
@@ -915,9 +845,21 @@ class Runner:
             generator=loader_generator,
         )
         trainloader_iter = iter(trainloader)
+        allocation_profile = self.strategy_state.get("allocation_profile")
 
         # Training loop.
         global_tic = time.time()
+        timed_targets = iter(sorted(set(cfg.timed_eval_seconds)))
+        next_timed_target = next(timed_targets, None)
+        timed_training = cfg.measure_training_time or next_timed_target is not None
+        eval_seconds = 0.0
+        if timed_training:
+            if not cfg.disable_viewer or not cfg.disable_video or world_size != 1 or cfg.compression:
+                raise ValueError("Timed evaluation requires headless single-GPU training without compression")
+            if any(not math.isfinite(target) or target <= 0 for target in cfg.timed_eval_seconds):
+                raise ValueError("Timed evaluation requires positive finite elapsed targets")
+            torch.cuda.synchronize()
+            timed_tic = time.perf_counter()
         pbar = tqdm.tqdm(range(init_step, max_steps))
         for step in pbar:
             if not cfg.disable_viewer:
@@ -1016,7 +958,7 @@ class Runner:
                 self.cfg.strategy.observe_image(
                     self.splats, self.strategy_state, step, info, colors, pixels, masks,
                     camera_ids=data["image_id"].tolist()
-                    if self.cfg.strategy.fallback_rank != "off" else None,
+                    if self.cfg.strategy.needs_camera_ids else None,
                 )
             if masks is not None:
                 # Exclude masked pixels (e.g. ego vehicle) from L1.
@@ -1052,7 +994,20 @@ class Runner:
                     depths.permute(0, 3, 1, 2), grid, align_corners=True
                 ).squeeze(3).squeeze(1) if points.shape[1] else depths.sum().reshape(1, 1)[:, :0]
                 # calculate loss in disparity space
-                if cfg.depth_confidence:
+                if cfg.sensor_min_pred_depth_m:
+                    depthloss, evidence, active, terms = protected_sensor_depth(
+                        sampled_depths, depths_gt, data["depth_confidence"].to(device),
+                        units_per_meter=float(np.linalg.norm(self.parser.transform[:3, 0])),
+                        scene_scale=self.scene_scale, min_depth_m=cfg.sensor_min_pred_depth_m,
+                        residual_scale_inv_m=cfg.sensor_residual_scale_inv_m)
+                    if world_rank == 0 and cfg.tb_every > 0:
+                        self.writer.add_scalar("sensor/evidence_samples", evidence.sum().item(), step)
+                        self.writer.add_scalar("sensor/active_samples", active.sum().item(), step)
+                        self.writer.add_scalar("sensor/depth_loss", depthloss.item(), step)
+                        if terms.numel():
+                            share = terms.detach().max() / terms.detach().sum().clamp_min(1e-20)
+                            self.writer.add_scalar("sensor/largest_loss_share", share.item(), step)
+                elif cfg.depth_confidence:
                     depthloss = confidence_depth_l1_loss(
                         sampled_depths, depths_gt, data["depth_confidence"].to(device),
                         scene_scale=self.scene_scale)
@@ -1220,14 +1175,23 @@ class Runner:
                     visibility_mask.scatter_(0, info["gaussian_ids"], 1)
                 else:
                     visibility_mask = (info["radii"] > 0).all(-1).any(0)
+                if isinstance(cfg.strategy, BudgetStrategy) and cfg.strategy.converged_refresh_every:
+                    visibility_mask = cfg.strategy.optimizer_visibility(
+                        self.strategy_state, step, visibility_mask
+                    )
 
             # optimize
+            if allocation_profile:
+                device = self.splats["means"].device
+                optimizer_sample = allocation_profile.begin("optimizer", step, device)
             for optimizer in self.optimizers.values():
                 if cfg.visible_adam:
                     optimizer.step(visibility_mask)
                 else:
                     optimizer.step()
                 optimizer.zero_grad(set_to_none=True)
+            if allocation_profile:
+                allocation_profile.end("optimizer", optimizer_sample)
             for optimizer in self.pose_optimizers:
                 optimizer.step()
                 optimizer.zero_grad(set_to_none=True)
@@ -1267,8 +1231,22 @@ class Runner:
             else:
                 assert_never(self.cfg.strategy)
 
-            # eval the full set
-            if step in [i - 1 for i in cfg.eval_steps]:
+            # Sample the same trained trajectory at elapsed-time and update milestones.
+            regular_eval = step + 1 in cfg.eval_steps
+            if timed_training and (regular_eval or (next_timed_target is not None and (step + 1) % 10 == 0)):
+                torch.cuda.synchronize()
+                eval_tic = time.perf_counter()
+                elapsed = eval_tic - timed_tic - eval_seconds
+                while next_timed_target is not None and elapsed >= next_timed_target:
+                    self.eval(
+                        step, stage=f"time{next_timed_target}", save_images=False,
+                        train_seconds=elapsed, target_seconds=next_timed_target,
+                    )
+                    next_timed_target = next(timed_targets, None)
+                if regular_eval:
+                    self.eval(step, save_images=step + 1 == max_steps, train_seconds=elapsed)
+                eval_seconds += time.perf_counter() - eval_tic
+            elif regular_eval:
                 self.eval(step)
                 self.render_traj(step)
 
@@ -1311,7 +1289,10 @@ class Runner:
                        Path(self.ckpt_dir) / "final_post_update.pt")
 
     @torch.no_grad()
-    def eval(self, step: int, stage: str = "val"):
+    def eval(
+        self, step: int, stage: str = "val", *, save_images: bool = True,
+        train_seconds: Optional[float] = None, target_seconds: Optional[float] = None,
+    ):
         """Entry for evaluation."""
         print("Running evaluation...")
         cfg = self.cfg
@@ -1354,16 +1335,14 @@ class Runner:
             ellipse_time += max(time.time() - tic, 1e-10)
 
             colors = torch.clamp(colors, 0.0, 1.0)
-            canvas_list = [pixels, colors]
-
             if world_rank == 0:
-                # write images
-                canvas = torch.cat(canvas_list, dim=2).squeeze(0).cpu().numpy()
-                canvas = (canvas * 255).astype(np.uint8)
-                imageio.imwrite(
-                    f"{self.render_dir}/{stage}_step{step}_{i:04d}.png",
-                    canvas,
-                )
+                if save_images:
+                    canvas = torch.cat([pixels, colors], dim=2).squeeze(0).cpu().numpy()
+                    canvas = (canvas * 255).astype(np.uint8)
+                    imageio.imwrite(
+                        f"{self.render_dir}/{stage}_step{step}_{i:04d}.png",
+                        canvas,
+                    )
 
                 pixels_p = pixels.permute(0, 3, 1, 2)  # [1, 3, H, W]
                 colors_p = colors.permute(0, 3, 1, 2)  # [1, 3, H, W]
@@ -1391,6 +1370,10 @@ class Runner:
                     "num_GS": len(self.splats["means"]),
                 }
             )
+            if train_seconds is not None:
+                stats.update(train_seconds=train_seconds, completed_updates=step + 1)
+            if target_seconds is not None:
+                stats["target_seconds"] = target_seconds
             if cfg.use_color_correction_metric:
                 print(
                     f"PSNR: {stats['psnr']:.3f}, SSIM: {stats['ssim']:.4f}, LPIPS: {stats['lpips']:.3f} "

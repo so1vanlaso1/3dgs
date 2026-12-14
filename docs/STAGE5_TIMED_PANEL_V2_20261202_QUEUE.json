@@ -1,0 +1,562 @@
+{
+  "benchmark_repo": "DL3DV/DL3DV-Benchmark",
+  "benchmark_revision": "9684e8382278c5e18173c1e72bd246daf2874539",
+  "benchmark_metadata_path": "data/stage5_public_20261202/.hf-replacement/datasets--DL3DV--DL3DV-Benchmark/snapshots/9684e8382278c5e18173c1e72bd246daf2874539/benchmark-meta.csv",
+  "benchmark_metadata_sha256": "ac69c85f30fb208feb8dc1993eccdb6a69d3f2921a0abeeb6381074204e827e3",
+  "video_repo": "DL3DV/DL3DV-ALL-video",
+  "video_revision": "7c8efaed9584be7326a2acb1a3bc274501aa8657",
+  "video_index_sha256": "95c8ae6a983f12b54cb248ec4e9801377a7f5ec5f3cf0087caba7e13a54676e4",
+  "label_priority": [
+    "Bookstores",
+    "Library",
+    "Museums",
+    "Art-Galleries",
+    "Supermarkets",
+    "Pharmacies",
+    "Electorical-Store",
+    "Shopping-Malls",
+    "Clothing-Stores"
+  ],
+  "rank_salt": "Split or Rescan Stage 5 replacement 2026-12-02",
+  "first_qualified_rooms": 6,
+  "included_bounded_rooms": 55,
+  "excluded_bounded_rooms": [
+    {
+      "scene": "b6d1134cb03c855d246f916beaa2d3d01290cf47937a5176011ff39b850ec615",
+      "benchmark_label": "Bookstores",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "0569e83fdc248a51fc0ab082ce5e2baff15755c53c207f545e6d02d91f01d166",
+      "benchmark_label": "Botanical-Gardens",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "56452d9cd9e2e034764132a57058517ab085e1352f9664d2d1e10e98741334fc",
+      "benchmark_label": "Botanical-Gardens",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "b92b499c9bf92327d5f3a44c9db49bde3400dcb1cfec48d6488831e2b304d0bb",
+      "benchmark_label": "Co-working-Spaces",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "341b4ff3dfd3d377d7167bd81f443bedafbff003bf04881b99760fc0aeb69510",
+      "benchmark_label": "Supermarkets",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "14eb48a50e37df548894ab6d8cd628a21dae14bbe6c462e894616fc5962e6c49",
+      "benchmark_label": "Furniture-Stores",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "d1b3a0b37acc72207295b05e8c359f8b43bf879eb882c60747cfc6d3c7d8efa3",
+      "benchmark_label": "Shopping-Malls",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "d9f4c746e6fa456323601b8ca05357c5585d34663c765107d901b4fd929d784b",
+      "benchmark_label": "Shopping-Malls",
+      "reason": "no exact scene ID in source-video index"
+    },
+    {
+      "scene": "75fbbe467353cfdeb93bc1872144855576797be83a0c71c51155ee6b355d6d5e",
+      "benchmark_label": "Pharmacies",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "ddfdcfdf02d53dd89a055cd9e1ed30272ab3f57c7560ac2c3761bb01d76a7882",
+      "benchmark_label": "Pharmacies",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "06da796666297fe4c683c231edf56ec00148a6a52ab5bb159fe1be31f53a58df",
+      "benchmark_label": "Restaurant",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "c455899acfc8816353a55fade692d19d9c2bff68c8615f852931d5754848db74",
+      "benchmark_label": "Shopping-Malls",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "918c8dad730c3b804306c5da8486124be4aa0612e85fb825338fd350c912e1b0",
+      "benchmark_label": "Shopping-Malls",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "35872363e17af5d173b6a0b09fcf5de94627ad5dc5f8a9ad4c579f3e70b4797a",
+      "benchmark_label": "Shopping-Malls",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "a401469cb0fa576b93e836a4a6d712394f1a55a0a53a42250286980bd078e669",
+      "benchmark_label": "Shopping-Malls",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "35317e621976e87f0c143e66fc61fb8cddb4ff134304da7a00e32ac1983105b4",
+      "benchmark_label": "Shopping-Malls",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "a62c330f5403e2e41a82a74c4e865b705c5706843b992fae2fe2e538b122d984",
+      "benchmark_label": "Shopping-Malls",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "a17a984ca90a9b5840fdf85b15104b0d18e25975981c1aa90fcdfd6eeeb285f3",
+      "benchmark_label": "Supermarkets",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "d8de66037bd03dd0d39d54f9978bac3318d912e30e22c21e1ada82a98ed48c53",
+      "benchmark_label": "Supermarkets",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "093ef327b4e4f9d4ee52c02a354a53558a8652157fb0d58f3b4a708734afb334",
+      "benchmark_label": "Supermarkets",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "cbd44beb04f9c98f2d2c5affff89a6e0a72c25f1aa0c6f660fbd9e4d26702f8b",
+      "benchmark_label": "Supermarkets",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "8324b3ca22085040c2a0ecb7284e0cdf776b1f846b73a7c0df893587cb4a45f8",
+      "benchmark_label": "Airports",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "280abf7bd93b81b077af1db638229dbb09869052fa0b7b57c81c94d2db893829",
+      "benchmark_label": "Restaurant",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "669c36225b273e22ce08364f166dce910b708d7abd89e58463a15d2790b534d5",
+      "benchmark_label": "Electorical-Store",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "f7aaea9ac683bb1945cfeb1daa9abca3375249e0d19281a89a3f575040835464",
+      "benchmark_label": "Flowerstore",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "2f3e1c0f688c84cec67f9a1ea219c54c14ffabf31a046e620dacc690cac2f1bd",
+      "benchmark_label": "Airports",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "a62f9a1c6362e7c8a3440261ea0921a0a4b60cf5822bd19579836694f26b3abd",
+      "benchmark_label": "Pharmacies",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "8fdc5130f0731360cc053f59049bfe6db509567457c5471c970292966cb34f17",
+      "benchmark_label": "Hospitals-Clinics",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "07d9f9724ca854fae07cb4c57d7ea22bf667d5decd4058f547728922f909956b",
+      "benchmark_label": "Coffee-Shop",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "599ca3e04cae3ec83affc426af7d0d7ab36eb91cd8e539edbc13070a4d455792",
+      "benchmark_label": "Train-Stations",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "1ba74c22670ad047981441581d00f26f4a148d1010bcac7468c615adf5fa4d5d",
+      "benchmark_label": "Zoos-Aquariums",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "70eac6ff18a1daae4eeccc5eb18723eaf7e029a77e79c79d9573f7bac59ba92b",
+      "benchmark_label": "Pharmacies",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "8cb2e97d26a639f05a571476240a8fa86988e6853f0f13cc05830d1578002aad",
+      "benchmark_label": "Electorical-Store",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "91afb9910b042f7185c2b8e4b6b24b5785dae4542617b3f8005b5492f6d123f7",
+      "benchmark_label": "Hotels-Motels",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "f004c810d94bac93f527606a2ff859d646f99fcac0868c6c6905b29c718fa37b",
+      "benchmark_label": "Business-Centers",
+      "reason": "no exact scene ID in source-video index"
+    },
+    {
+      "scene": "2b65ba886efac7af6253fce68ae9284bf4d4db019e17c47f3e853361acbdb066",
+      "benchmark_label": "Flowerstore",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "387eeb925ba47af5db9ce6102aaf6b07e6d3573b7e7568dda4cef22d5ab1342f",
+      "benchmark_label": "Bookstores",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "444da1b4a3f1ca019d4c9c1b405a579427746ccc96cab6dab7dcba5cb4fc998c",
+      "benchmark_label": "Electorical-Store",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "1de58be515696102c364b767f296600ffff853d4145a60dd30ece9d935317654",
+      "benchmark_label": "Temples",
+      "reason": "no exact scene ID in source-video index"
+    },
+    {
+      "scene": "3bb3bb4d3e871d79eb71946cbab1e3afc7a8e33a661153033f32deb3e23d2e52",
+      "benchmark_label": "Airports",
+      "reason": "prior project payload"
+    },
+    {
+      "scene": "e8ce51b6abfe05bf8dca47e29c8be6c1e6de27a8c9fece7a121400b931b2ca0f",
+      "benchmark_label": "Electorical-Store",
+      "reason": "prior project payload"
+    }
+  ],
+  "screen_in_order": [
+    {
+      "scene": "2beaca318994c25409dcbb6d0bdd96c3620f2f18aec44ea3f20edd302f18ca78",
+      "benchmark_label": "Bookstores",
+      "video_path": "2K/2beaca318994c25409dcbb6d0bdd96c3620f2f18aec44ea3f20edd302f18ca78/video.mp4",
+      "rank": 1
+    },
+    {
+      "scene": "ceb252f5d4419510655cf9ed7afbf3e8e688825f798d80414c7715dc8ace153a",
+      "benchmark_label": "Library",
+      "video_path": "2K/ceb252f5d4419510655cf9ed7afbf3e8e688825f798d80414c7715dc8ace153a/video.mp4",
+      "rank": 2
+    },
+    {
+      "scene": "df29c225863d0173e060b1f3fde4e6eb5a57a4e4edabd397026ba1a028aeb39e",
+      "benchmark_label": "Library",
+      "video_path": "2K/df29c225863d0173e060b1f3fde4e6eb5a57a4e4edabd397026ba1a028aeb39e/video.mp4",
+      "rank": 3
+    },
+    {
+      "scene": "f477ffc4b398bed8e0d921f0fba9825ca63f317381c535c84be23be991ae1d7a",
+      "benchmark_label": "Museums",
+      "video_path": "6K/f477ffc4b398bed8e0d921f0fba9825ca63f317381c535c84be23be991ae1d7a/video.mp4",
+      "rank": 4
+    },
+    {
+      "scene": "df4f9d9a0adfc54c49607bc792be6ed6f751b67e37c588472ea58b0d898310dd",
+      "benchmark_label": "Museums",
+      "video_path": "10K/df4f9d9a0adfc54c49607bc792be6ed6f751b67e37c588472ea58b0d898310dd/video.mp4",
+      "rank": 5
+    },
+    {
+      "scene": "ec1e44d4dc0f8fa77610866495f9297a7f82158c43e1777668b84fd4b736c7bc",
+      "benchmark_label": "Museums",
+      "video_path": "6K/ec1e44d4dc0f8fa77610866495f9297a7f82158c43e1777668b84fd4b736c7bc/video.mp4",
+      "rank": 6
+    },
+    {
+      "scene": "adf35184a12d4cfa3f4248b87aa5adb4f39f179df460d6d76136e13d37299a2a",
+      "benchmark_label": "Museums",
+      "video_path": "3K/adf35184a12d4cfa3f4248b87aa5adb4f39f179df460d6d76136e13d37299a2a/video.mp4",
+      "rank": 7
+    },
+    {
+      "scene": "dac9796dd69e1c25277e29d7e30af4f21e3b575d62a0a208c2b3d1211e2d5d77",
+      "benchmark_label": "Museums",
+      "video_path": "5K/dac9796dd69e1c25277e29d7e30af4f21e3b575d62a0a208c2b3d1211e2d5d77/video.mp4",
+      "rank": 8
+    },
+    {
+      "scene": "32c2b92fac40c698fa92de008a9aad0857168d255363a850a89de88b5b3ec42e",
+      "benchmark_label": "Museums",
+      "video_path": "8K/32c2b92fac40c698fa92de008a9aad0857168d255363a850a89de88b5b3ec42e/video.mp4",
+      "rank": 9
+    },
+    {
+      "scene": "6e11e7f4fea305c7c4658d2c1f8df29e6f299330860cf48ffbf1c5ff8b96c0a8",
+      "benchmark_label": "Museums",
+      "video_path": "9K/6e11e7f4fea305c7c4658d2c1f8df29e6f299330860cf48ffbf1c5ff8b96c0a8/video.mp4",
+      "rank": 10
+    },
+    {
+      "scene": "e5684b3292bfd77db297839fc37ee4cce7fd59775af1a6a4827e3b4f59c036d3",
+      "benchmark_label": "Museums",
+      "video_path": "6K/e5684b3292bfd77db297839fc37ee4cce7fd59775af1a6a4827e3b4f59c036d3/video.mp4",
+      "rank": 11
+    },
+    {
+      "scene": "9641a1ed7963ce5ca734cff3e6ccea3dfa8bcb0b0a3ff78f65d32a080de2d71e",
+      "benchmark_label": "Art-Galleries",
+      "video_path": "4K/9641a1ed7963ce5ca734cff3e6ccea3dfa8bcb0b0a3ff78f65d32a080de2d71e/video.mp4",
+      "rank": 12
+    },
+    {
+      "scene": "e9360e7a89bee835dc847cf8796093e634b759ff582558788dcfe8326f6e8901",
+      "benchmark_label": "Supermarkets",
+      "video_path": "3K/e9360e7a89bee835dc847cf8796093e634b759ff582558788dcfe8326f6e8901/video.mp4",
+      "rank": 13
+    },
+    {
+      "scene": "5f0041e53d59d67c3ca25db97b269db183a532c4566a6bc46ca0e69cfa4234ad",
+      "benchmark_label": "Supermarkets",
+      "video_path": "1K/5f0041e53d59d67c3ca25db97b269db183a532c4566a6bc46ca0e69cfa4234ad/video.mp4",
+      "rank": 14
+    },
+    {
+      "scene": "917e9c8985d353b0ee4c281f11fa84eb8550814562670cbb82cd0ec9c1194fe7",
+      "benchmark_label": "Supermarkets",
+      "video_path": "1K/917e9c8985d353b0ee4c281f11fa84eb8550814562670cbb82cd0ec9c1194fe7/video.mp4",
+      "rank": 15
+    },
+    {
+      "scene": "800cf88687a79c232700454c2f5a402e771bc7157037a17b0ce93da365b25575",
+      "benchmark_label": "Supermarkets",
+      "video_path": "3K/800cf88687a79c232700454c2f5a402e771bc7157037a17b0ce93da365b25575/video.mp4",
+      "rank": 16
+    },
+    {
+      "scene": "9cbc5548643ca9cfe797f871bac58bccd02f0510c49b7cb3697b38dfd780a508",
+      "benchmark_label": "Supermarkets",
+      "video_path": "3K/9cbc5548643ca9cfe797f871bac58bccd02f0510c49b7cb3697b38dfd780a508/video.mp4",
+      "rank": 17
+    },
+    {
+      "scene": "ec305787b70029b782c71c1bf296c3885c7c22619e5661bd40085533ddfee5e4",
+      "benchmark_label": "Shopping-Malls",
+      "video_path": "11K/ec305787b70029b782c71c1bf296c3885c7c22619e5661bd40085533ddfee5e4/video.mp4",
+      "rank": 18
+    },
+    {
+      "scene": "3b7529dcccf7097cba31a989536035595e214b0f3775867fd3a62eb186870090",
+      "benchmark_label": "Clothing-Stores",
+      "video_path": "8K/3b7529dcccf7097cba31a989536035595e214b0f3775867fd3a62eb186870090/video.mp4",
+      "rank": 19
+    },
+    {
+      "scene": "0853979305f7ecb80bd8fc2c8df916410d471ef04ed5f1a64e9651baa41d7695",
+      "benchmark_label": "Restaurant",
+      "video_path": "2K/0853979305f7ecb80bd8fc2c8df916410d471ef04ed5f1a64e9651baa41d7695/video.mp4",
+      "rank": 20
+    },
+    {
+      "scene": "63798f5c6fbfcb4eb686268248b8ecbc8d87d920b2bcce967eeaedfd3b3b6d82",
+      "benchmark_label": "Hotels-Motels",
+      "video_path": "7K/63798f5c6fbfcb4eb686268248b8ecbc8d87d920b2bcce967eeaedfd3b3b6d82/video.mp4",
+      "rank": 21
+    },
+    {
+      "scene": "71b2dc8a2aa553da09b8b94b9f0d5e8abcca307def74d26301616ee238464d46",
+      "benchmark_label": "School-Universities",
+      "video_path": "9K/71b2dc8a2aa553da09b8b94b9f0d5e8abcca307def74d26301616ee238464d46/video.mp4",
+      "rank": 22
+    },
+    {
+      "scene": "2cbfe28643b6636f9c70813cae7625aa858a352109493ac70fb429ce94dd55b3",
+      "benchmark_label": "School-Universities",
+      "video_path": "1K/2cbfe28643b6636f9c70813cae7625aa858a352109493ac70fb429ce94dd55b3/video.mp4",
+      "rank": 23
+    },
+    {
+      "scene": "50c46cf8b8b22c8d2ffdef8964b05ddbceaef312c9a9ff331d1ecebfd223f72a",
+      "benchmark_label": "Train-Stations",
+      "video_path": "7K/50c46cf8b8b22c8d2ffdef8964b05ddbceaef312c9a9ff331d1ecebfd223f72a/video.mp4",
+      "rank": 24
+    },
+    {
+      "scene": "119fd56d3797e2d349ca64ddcc5851463cd13b5974b5b2e4566ed5cf7e02e6c1",
+      "benchmark_label": "Furniture-Stores",
+      "video_path": "5K/119fd56d3797e2d349ca64ddcc5851463cd13b5974b5b2e4566ed5cf7e02e6c1/video.mp4",
+      "rank": 25
+    },
+    {
+      "scene": "d3af8212ae1600f078c4ac1ef3c9369a7f41ee9d005dbd0c545cf43fc35a9a23",
+      "benchmark_label": "Landmarks",
+      "video_path": "1K/d3af8212ae1600f078c4ac1ef3c9369a7f41ee9d005dbd0c545cf43fc35a9a23/video.mp4",
+      "rank": 26
+    },
+    {
+      "scene": "183dd248f6a86e07c5adf9de8ee2d0abe45b1216331c03678e89634c2e9b1c7f",
+      "benchmark_label": "Train-Stations",
+      "video_path": "7K/183dd248f6a86e07c5adf9de8ee2d0abe45b1216331c03678e89634c2e9b1c7f/video.mp4",
+      "rank": 27
+    },
+    {
+      "scene": "df04f58064684c1a31aa0ffbbcf34199d01d0a0ff289588eb2d6c6cf50a3922c",
+      "benchmark_label": "Temples",
+      "video_path": "10K/df04f58064684c1a31aa0ffbbcf34199d01d0a0ff289588eb2d6c6cf50a3922c/video.mp4",
+      "rank": 28
+    },
+    {
+      "scene": "41036716da7efda334c1d434c4141d15642e0e02f881a01b6c8c36f8bea64c45",
+      "benchmark_label": "Restaurant",
+      "video_path": "2K/41036716da7efda334c1d434c4141d15642e0e02f881a01b6c8c36f8bea64c45/video.mp4",
+      "rank": 29
+    },
+    {
+      "scene": "374ffd0c5ff8e544f588f1da3ce0d5b69dc39ff3af95d7ccec480fe5e533c45e",
+      "benchmark_label": "Furniture-Stores",
+      "video_path": "2K/374ffd0c5ff8e544f588f1da3ce0d5b69dc39ff3af95d7ccec480fe5e533c45e/video.mp4",
+      "rank": 30
+    },
+    {
+      "scene": "f71ac346cd0fc4652a89afb37044887ec3907d37d01d1ceb0ad28e1a780d8e03",
+      "benchmark_label": "Botanical-Gardens",
+      "video_path": "8K/f71ac346cd0fc4652a89afb37044887ec3907d37d01d1ceb0ad28e1a780d8e03/video.mp4",
+      "rank": 31
+    },
+    {
+      "scene": "7da3db99059a436adf537bc23309a6a4db9e011696d086f3a64037f7497d9df7",
+      "benchmark_label": "Gyms-and-Fitness-Centers",
+      "video_path": "6K/7da3db99059a436adf537bc23309a6a4db9e011696d086f3a64037f7497d9df7/video.mp4",
+      "rank": 32
+    },
+    {
+      "scene": "66fd66cbed40a2d11ecd17ae6d6d60cd60d476616864ecdd351fe69e644f30a1",
+      "benchmark_label": "School-Universities",
+      "video_path": "3K/66fd66cbed40a2d11ecd17ae6d6d60cd60d476616864ecdd351fe69e644f30a1/video.mp4",
+      "rank": 33
+    },
+    {
+      "scene": "4ff8650b5c1140e98d957fbd1abbe2cfbbb416b37cb9f06f7f376956703801bb",
+      "benchmark_label": "Restaurant",
+      "video_path": "2K/4ff8650b5c1140e98d957fbd1abbe2cfbbb416b37cb9f06f7f376956703801bb/video.mp4",
+      "rank": 34
+    },
+    {
+      "scene": "5c8dafad7d782c76ffad8c14e9e1244ce2b83aa12324c54a3cc10176964acf04",
+      "benchmark_label": "Bars-and-Pubs",
+      "video_path": "7K/5c8dafad7d782c76ffad8c14e9e1244ce2b83aa12324c54a3cc10176964acf04/video.mp4",
+      "rank": 35
+    },
+    {
+      "scene": "493816813d2d6d248eb3c2b0b77b63e54235266e9a06e270fd0d282f13960493",
+      "benchmark_label": "Botanical-Gardens",
+      "video_path": "7K/493816813d2d6d248eb3c2b0b77b63e54235266e9a06e270fd0d282f13960493/video.mp4",
+      "rank": 36
+    },
+    {
+      "scene": "484c0aca40c1087f196d2caf3c8cb463864c08e60b98326ca02eb6dae8ce4984",
+      "benchmark_label": "School-Universities",
+      "video_path": "2K/484c0aca40c1087f196d2caf3c8cb463864c08e60b98326ca02eb6dae8ce4984/video.mp4",
+      "rank": 37
+    },
+    {
+      "scene": "e78f8cebd2bd93d960bfaeac18fac0bb2524f15c44288903cd20b73e599e8a81",
+      "benchmark_label": "Botanical-Gardens",
+      "video_path": "8K/e78f8cebd2bd93d960bfaeac18fac0bb2524f15c44288903cd20b73e599e8a81/video.mp4",
+      "rank": 38
+    },
+    {
+      "scene": "073f5a9b983ced6fb28b23051260558b165f328a16b2d33fe20585b7ee4ad561",
+      "benchmark_label": "Botanical-Gardens",
+      "video_path": "7K/073f5a9b983ced6fb28b23051260558b165f328a16b2d33fe20585b7ee4ad561/video.mp4",
+      "rank": 39
+    },
+    {
+      "scene": "0a1b7c20a92c43c6b8954b1ac909fb2f0fa8b2997b80604bc8bbec80a1cb2da3",
+      "benchmark_label": "Parks-and-Recreation-Areas",
+      "video_path": "1K/0a1b7c20a92c43c6b8954b1ac909fb2f0fa8b2997b80604bc8bbec80a1cb2da3/video.mp4",
+      "rank": 40
+    },
+    {
+      "scene": "90cb7ef95384138c2370f13a9ae1698fb1b5bdd68e8b3d01f8e53d38933a4b92",
+      "benchmark_label": "Furniture-Stores",
+      "video_path": "9K/90cb7ef95384138c2370f13a9ae1698fb1b5bdd68e8b3d01f8e53d38933a4b92/video.mp4",
+      "rank": 41
+    },
+    {
+      "scene": "1da888bdedfc9629c0fa9f82cf3f5d96f8103baee0ff64d9311aea1224a9f2ae",
+      "benchmark_label": "Temples",
+      "video_path": "1K/1da888bdedfc9629c0fa9f82cf3f5d96f8103baee0ff64d9311aea1224a9f2ae/video.mp4",
+      "rank": 42
+    },
+    {
+      "scene": "dafa9c7cbda9d1ddaa8a2b51fc8c54f4eb44161f5e5c53685dc744580ca77751",
+      "benchmark_label": "Botanical-Gardens",
+      "video_path": "8K/dafa9c7cbda9d1ddaa8a2b51fc8c54f4eb44161f5e5c53685dc744580ca77751/video.mp4",
+      "rank": 43
+    },
+    {
+      "scene": "a726c1112ad026efc92f59f196c0698e67abd12a04135a7ff6349b1d31b089eb",
+      "benchmark_label": "Swimming-Pools",
+      "video_path": "1K/a726c1112ad026efc92f59f196c0698e67abd12a04135a7ff6349b1d31b089eb/video.mp4",
+      "rank": 44
+    },
+    {
+      "scene": "5c3af581028068a3c402c7cbe16ecf9471ddf2897c34ab634b7b1b6cf81aba00",
+      "benchmark_label": "Furniture-Stores",
+      "video_path": "3K/5c3af581028068a3c402c7cbe16ecf9471ddf2897c34ab634b7b1b6cf81aba00/video.mp4",
+      "rank": 45
+    },
+    {
+      "scene": "7705a2edd022de9da3f8cead677287645986e982d9247a21e1992859a59f8335",
+      "benchmark_label": "School-Universities",
+      "video_path": "9K/7705a2edd022de9da3f8cead677287645986e982d9247a21e1992859a59f8335/video.mp4",
+      "rank": 46
+    },
+    {
+      "scene": "ded5e4b46aedbef4cdb7bd1db7fc4cc5b00a9979ad6464bdadfab052cd64c101",
+      "benchmark_label": "Zoos-Aquariums",
+      "video_path": "8K/ded5e4b46aedbef4cdb7bd1db7fc4cc5b00a9979ad6464bdadfab052cd64c101/video.mp4",
+      "rank": 47
+    },
+    {
+      "scene": "9e9a89ae6fed06d6e2f4749b4b0059f35ca97f848cedc4a14345999e746f7884",
+      "benchmark_label": "Gyms-and-Fitness-Centers",
+      "video_path": "7K/9e9a89ae6fed06d6e2f4749b4b0059f35ca97f848cedc4a14345999e746f7884/video.mp4",
+      "rank": 48
+    },
+    {
+      "scene": "af0d7039e64af3959210c235e59425896ac064f4e0f721c437bbd2cf1d8ea910",
+      "benchmark_label": "Hotels-Motels",
+      "video_path": "3K/af0d7039e64af3959210c235e59425896ac064f4e0f721c437bbd2cf1d8ea910/video.mp4",
+      "rank": 49
+    },
+    {
+      "scene": "389a460ca1995e0658e85fe8e6b520b4e88b370cd6710dfe728b1564bba31aee",
+      "benchmark_label": "Hotels-Motels",
+      "video_path": "7K/389a460ca1995e0658e85fe8e6b520b4e88b370cd6710dfe728b1564bba31aee/video.mp4",
+      "rank": 50
+    },
+    {
+      "scene": "b2076bc7231bac445b1a3d0015a410675a3222f25cc219e8178a62a0dd4ac63d",
+      "benchmark_label": "Flowerstore",
+      "video_path": "10K/b2076bc7231bac445b1a3d0015a410675a3222f25cc219e8178a62a0dd4ac63d/video.mp4",
+      "rank": 51
+    },
+    {
+      "scene": "d4fbeba0168af8fddb2fc695881787aedcd62f477c7dcec9ebca7b8594bbd95b",
+      "benchmark_label": "Botanical-Gardens",
+      "video_path": "8K/d4fbeba0168af8fddb2fc695881787aedcd62f477c7dcec9ebca7b8594bbd95b/video.mp4",
+      "rank": 52
+    },
+    {
+      "scene": "eb4cf52988f805e6fce11d1b239fa9de32eb157364cff06ebac0aa50e0a46567",
+      "benchmark_label": "Co-working-Spaces",
+      "video_path": "1K/eb4cf52988f805e6fce11d1b239fa9de32eb157364cff06ebac0aa50e0a46567/video.mp4",
+      "rank": 53
+    },
+    {
+      "scene": "457e9a1ae777b0c72be723aaeec971b39cc6d5d413d922f981ec9785395f7ca9",
+      "benchmark_label": "Restaurant",
+      "video_path": "8K/457e9a1ae777b0c72be723aaeec971b39cc6d5d413d922f981ec9785395f7ca9/video.mp4",
+      "rank": 54
+    },
+    {
+      "scene": "b5faa2a8ce980030125717352086bf9ec16c5d994bae3b3a732da3eb67cf4fa8",
+      "benchmark_label": "Airports",
+      "video_path": "10K/b5faa2a8ce980030125717352086bf9ec16c5d994bae3b3a732da3eb67cf4fa8/video.mp4",
+      "rank": 55
+    }
+  ]
+}

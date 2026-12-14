@@ -1,0 +1,72 @@
+\section{Evaluation Protocol and Evidence}\label{sec:control-protocol}
+\subsection{Units of comparison and control of inputs}
+The primary comparison pairs B00 and A05-Abs within a scene and seed. The fitting image identities, their order, the optimizer horizon and the evaluation targets are fixed within that pair. The strategy is the intervention. For the public data the initializer comes from supplied SfM points. The matte trial uses a local registered RGB-D map. This difference matters when interpreting the public and personal results. The public scene comparison tests four indoor paired systems and a separate outdoor system under its own image scale. The personal comparison uses the same depth objective in both arms, so its estimate concerns the allocation policy under that objective.
+
+\begin{center}\begin{minipage}{\linewidth}
+\small
+\begin{tabularx}{\linewidth}{@{}p{.24\linewidth}YY@{}}
+\toprule
+\textbf{Comparison unit} & \textbf{Held fixed} & \textbf{Varied and measured}\\
+\midrule
+Same-scene training pair & Prepared inputs, fitting order, targets, updates and objective & Strategy. Held-out RGB, count and resource totals.\\
+Room component control & Scene, seed, input order and trainer & Gradient aggregation, threshold, ranking or cap, as specified for each contrast.\\
+Same-checkpoint extraction & Gaussian tensors, fitting poses and crop & Grid resolution. Topology, coverage and depth discrepancy.\\
+Raw-mesh editing trial & Scene, edit rule and corresponding target region & Source mesh. Readback existence and measured displacement.\\
+Refinement continuation & Saved training state and future fitting order & Structural refinement enabled or suppressed. Development error versus training time or updates.\\
+\bottomrule
+\end{tabularx}\par
+\captionof{table}[Units of comparison and paired controls]{Comparison units and the fixed inputs that make their outcomes interpretable.}\label{tab:comparisons}
+\end{minipage}\end{center}
+
+Camera membership is recorded before optimization. During evaluation the held-out RGB target may have contributed features to a supplied camera solution. The fitting exclusion therefore applies to the Gaussian image loss and to depth fusion. It does not imply that pose recovery was blind to those images. The separate local RGB-D fit assigns its own provenance to the training and test groups. These choices prevent the report from treating a supplied pose model and a fresh capture pipeline as the same acquisition result.
+
+\clearpage
+\subsection{Aggregation, units and missing observations}
+For a pair in scene $s$, the count change is reported relative to B00. Writing its final count as $N_{s,B}$ and A05-Abs as $N_{s,A}$, the reduction used in the paired plots is
+\[
+r_s=100\left(1-\frac{N_{s,A}}{N_{s,B}}\right).
+\]
+The paired quality difference subtracts the score of B00 from that of A05-Abs on the same target list. Aggregate PSNR differences across Room seeds are computed from the paired seed deltas. Repeated seeds share the scene and its cameras. They measure run-to-run variation for those inputs. The public indoor range displays four scene-level results. It supplies a direct description of the observed effect without a population confidence interval.
+
+The archived RGB trainer reports its view average. A source image with a very large change can shift that mean, as in the Bonsai sensitivity analysis. The later refinement study uses PSNR formed from pooled RGB squared error on development cameras. Pooled-MSE PSNR and mean image PSNR are distinct statistics because the logarithm acts before averaging in the second case. Each comparison in this report uses its original statistic and target split.
+
+The resource denominators are equally important. A step counts one optimization update. A timed continuation counts training work inside the measured loop. A render-call FPS measures the reciprocal of synchronized latency at the held-out resolution. A checkpoint byte count describes storage. Peak allocated tensor memory excludes some driver and system allocations. Reporting these measures separately shows where compactness reduced a measured cost and where another stage dominated.
+
+\begin{center}\begin{minipage}{\linewidth}
+\small
+\begin{tabularx}{\linewidth}{@{}p{.25\linewidth}YY@{}}
+\toprule
+\textbf{Quantity} & \textbf{Denominator or support} & \textbf{Meaning}\\
+\midrule
+Image-quality delta & Same target image identities within the pair & Radiometric and perceptual agreement at fixed cameras.\\
+Stable-depth coverage & All sensor pixels passing the stability mask & Fraction for which a model supplies valid depth.\\
+Paired depth discrepancy & Pixels with valid sensor depth and valid depth from both arms & Difference in agreement at shared locations.\\
+Component and boundary counts & Every triangle in the checked raw export & Topological complexity, including detached real objects.\\
+Persisted displacement & Selected vertices in a reopened asset & Operational success of the specified edit.\\
+\bottomrule
+\end{tabularx}\par
+\captionof{table}[Metric denominators and interpretation]{Metric denominators used to interpret rendering, surface reconstruction and editing results.}
+\end{minipage}\end{center}
+
+\clearpage
+\subsection{Provenance from fit to saved edit}
+The report can be read from result to source. For Room, the prepared dataset audit records the source images and the sparse-model files, the camera-order record identifies fitting indices, and the run record identifies the configured strategy and checkpoint. Extraction records the spatial box, grid settings and output geometry. The cleanup and design records identify the input mesh and the post-save state. The technical evidence register maps the IDs printed next to results to the exact bundled files.
+
+The data handoff matters in three places. First, the same fitting camera sequence can be preserved even if loader settings differ, but loader differences still change elapsed-time comparisons. Second, the extraction takes the pose and normalization used by the trainer. It scales the intrinsics to the actual rendered dimensions, keeping depth rays tied to the geometry of that frame. Third, the design edit references mesh coordinates downstream of extraction. In Room this coordinate convention lets the asset be compared against recorded views, while edit displacement remains in normalized scene units.
+
+\begin{center}\begin{minipage}{\linewidth}
+\small
+\begin{tabularx}{\linewidth}{@{}p{.21\linewidth}YY@{}}
+\toprule
+\textbf{Artifact} & \textbf{What to inspect} & \textbf{Why it matters}\\
+\midrule
+Dataset manifest & Ordered source identities and hashes, decoded resolutions and camera split & Detects a different data revision or leakage of a fitting target.\\
+Trainer records & Initialized tensors, optimization settings, refinement records and endpoint & Checks the controlled comparison and the realized count.\\
+Extraction report & Fitting camera sample, mask threshold, volume crop and topology & Locates reasons for missing support before cleanup.\\
+Edit readback & Saved asset, selected region identity and reopened displacement & Confirms a geometry operation persisted across an application restart.\\
+\bottomrule
+\end{tabularx}\par
+\captionof{table}[Reproducibility records across the pipeline]{Records needed to audit the reconstruction and editing pipeline from input to saved asset.}\label{tab:traceability}
+\end{minipage}\end{center}
+
+The fresh Room replay re-created the benchmark input and exported one new cleaned, edited asset. The archived numerical study and the fresh replay retain their individual endpoint counts, meshes and hashes. The former provides the matched comparisons and the latter checks that another run can exercise the delivered entry point and produce a verifiable asset [\hyperlink{evE4}{E4}, \hyperlink{evE10}{E10}].

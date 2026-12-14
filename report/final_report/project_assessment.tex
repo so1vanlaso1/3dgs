@@ -1,0 +1,46 @@
+\section{Assessment of the Delivered Workflow}\label{sec:assessment}
+\subsection{Choice of strategy and surface route}
+The main system uses A05-Abs as the compact Gaussian route. The default strategy provides a reference used in the matched trials. The alternatives below address different parts of the pipeline. Their comparison identifies which implementation costs are warranted by the measurements and where further work is needed.
+
+\begin{center}\begin{minipage}{\linewidth}
+\small
+\begin{tabularx}{\linewidth}{@{}p{.23\linewidth}YY@{}}
+\toprule
+\textbf{Alternative} & \textbf{Reason to consider it} & \textbf{Project decision and evidence}\\
+\midrule
+B00 default strategy & Established reference with a simple grow, prune and reset schedule. & Use for the main controlled comparisons and for diagnosing the consequences of changing the strategy.\\
+A05-Abs with scheduled ceiling & Creates a reproducible growth budget and a ranking for binding events. & Keep as the evaluated compact route. Room was eligibility-limited at the chosen threshold, while Garden and the tighter Room cap exposed budget competition.\\
+Depth curvature during fitting & Can smooth expected depth while honoring some RGB edges. & Omit in the delivered compact configuration. The tested penalty lowered a curvature proxy but increased the Room candidate's fragmentation.\\
+Bounded TSDF and Marching Cubes & Fuses view-linked samples and preserves the explicit spatial crop and visibility support. & Use the known-plane-validated uniform route and record open boundaries and support losses.\\
+Poisson and surface-aligned models & Offer a surface-oriented formulation, with oriented samples or surface-aligned training. & Retain as future comparison routes. A comparison would need reliably oriented inputs or a separately trained representation \cite{ref8,ref13,ref15}.\\
+\bottomrule
+\end{tabularx}\par
+\captionof{table}[Alternatives assessed for the delivered system]{Design alternatives and findings that informed the delivered configuration.}\label{tab:choices}
+\end{minipage}\end{center}
+
+The choice of a TSDF route separates training from surface extraction. That separation makes it possible to reuse the same mesh procedure for both Gaussian arms and to repeat extraction with new grid settings at a fixed checkpoint. It also exposes where a visibility gap becomes an open boundary. An accuracy-first comparison in a second phase should give each extraction route suitable inputs and make the required work explicit. For example, estimating oriented samples or retraining a surface-aligned model incurs additional preparation.
+
+\clearpage
+\subsection{Worked interpretation of the Room deliverable}
+The primary Room pair trained at equal updates. The count difference was $831{,}326-452{,}485=378{,}841$ Gaussians, or 45.57\% of the B00 count. The same run pair produced a 0.739 dB advantage in held-out PSNR and a checkpoint reduction from 187.1 to 101.8 MiB. The corresponding render measurements were 75.4 and 111.0 FPS. These timings apply to synchronized render calls at the evaluation resolution. The values do not include application display or encoding overhead.
+
+Surface conversion preserved scene coordinates and produced 119,987 candidate triangles at the original archived endpoint. The clean design mesh retained 77,624 triangles. Boundary edges fell from 16,807 to 13,386. In the selected coffee-table crop the cleanup changed zero hits out of 96,292 pixels. The targeted 14-vertex tabletop patch then lifted by 0.040 normalized units, and the saved shape passed independent Blender readback. This trace links a rendering-budget decision to a particular editing outcome across the shared downstream procedure.
+
+The two archives serve different checks. The benchmark's cleanup and edit use the original candidate mesh. The fresh reproduction run produces its own mesh and saved edit from the benchmark inputs, with new geometry hashes. The repeated displacement checks whether the planned edit can be reproduced. Exact numerical claims about the original mesh remain tied to the original extraction record.
+
+\begin{center}\begin{minipage}{\linewidth}
+\small
+\begin{tabularx}{\linewidth}{@{}p{.22\linewidth}YY@{}}
+\toprule
+\textbf{Delivered item} & \textbf{Demonstrated capability} & \textbf{Boundary of the claim}\\
+\midrule
+Gaussian checkpoint & More compact Room representation with higher paired mean RGB fidelity & Depends on prepared cameras and the evaluated horizon.\\
+Raw and cleaned meshes & Visible surfaces can be inspected and cleanup can reduce fragmentation & Coverage and fine supports vary. The asset remains open.\\
+Editable asset & Specific tabletop vertices can be displaced and read back from Blender & The displacement is in normalized units. Other edits were outside the Room demonstration.\\
+Reproduction package & A fresh run can rebuild the route and a separately verifiable asset & The package uses downloaded public source images and the documented runtime.\\
+\bottomrule
+\end{tabularx}\par
+\captionof{table}[Room deliverables and evidence limits]{What the public Room deliverables establish at each stage.}\label{tab:room-deliverables}
+\end{minipage}\end{center}
+
+The matte results demonstrate why the same chain requires geometry checks. The candidate achieved a similar RGB score with fewer splats, and its raw mesh had more boundaries and a larger sensor-depth discrepancy. Together the cases support keeping raw geometry, coverage masks and editor checks in the normal workflow.

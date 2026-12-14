@@ -182,6 +182,7 @@ def split(
     mode: Literal["random", "long_axis"] = "random",
     split_distance: float = 0.45,
     opacity_reduction: float = 0.6,
+    discard: Tensor | None = None,
 ):
     """Inplace split the Gaussian with the given mask.
 
@@ -196,6 +197,7 @@ def split(
           Long-Axis Split shrinks the selected axis by (1-d) and the other
           axes by sqrt(1-d*d), retaining the parent's rotation and color.
         opacity_reduction: Multiplier on activated opacity for Long-Axis Split.
+        discard: Optional disjoint mask of donors to remove in the same rebuild.
     """
     if mode not in ("random", "long_axis"):
         raise ValueError(f"Unknown split mode: {mode}")
@@ -206,7 +208,7 @@ def split(
             raise ValueError("Require 0 < split_distance <= 0.5 and 0 < opacity_reduction < 1")
     device = mask.device
     sel = torch.where(mask)[0]
-    rest = torch.where(~mask)[0]
+    rest = torch.where(~mask if discard is None else ~(mask | discard))[0]
     if len(sel) == 0:
         return
 
@@ -262,6 +264,11 @@ def split(
             v_new = v[sel].repeat(repeats)
             state[k] = torch.cat((v[rest], v_new))
     if scene is not None:
+        if discard is not None:
+            scene.on_remove(discard)
+            removed_prefix = discard.cumsum(0)
+            sel = sel - removed_prefix[sel]
+            rest = rest - removed_prefix[rest]
         scene.on_split(sel, rest)
 
 

@@ -1,0 +1,35 @@
+\clearpage
+\subsection{Next-phase implementation and evaluation plan}\label{sec:next-plan}
+The next phase should establish how much of the measured efficiency carries to a different dataset family and whether independently aligned geometry supports dimensional claims. The work plan below assumes one student owns implementation, data preparation, runs and analysis. The supervisor reviews the protocol at the first checkpoint and reviews results at the final checkpoint. Weeks are relative to the start of the next project phase.
+
+\begin{center}\begin{minipage}{\linewidth}
+\small
+\begin{tabularx}{\linewidth}{@{}p{.12\linewidth}p{.21\linewidth}YY@{}}
+\toprule
+\textbf{When} & \textbf{Owner} & \textbf{Work} & \textbf{Expected outcome}\\
+\midrule
+Week 1 & Student, supervisor at review & Freeze the comparison arms, common inputs, budgets and score definitions. Define calibration and reference-capture acceptance. & Versioned protocol, split hashes and a reviewed measurement sheet.\\
+Weeks 2--3 & Student & Execute a paired sparse-view pilot and a fixed-state refinement-window factorial. Vary stop timing and opacity-reset timing independently. & Matched checkpoints, equal-update and equal-time outcomes and complete failure records.\\
+Weeks 4--5 & Student & Capture an independent metric reference for a bounded static scene. Verify calibration and sample both texture-rich and weakly textured surfaces. & Survey or reference mesh, held-out correspondence list and verified camera-to-world alignment.\\
+Weeks 6--7 & Student & Extract meshes using the frozen crop and view lists. Compare geometric errors on shared support and coverage on the reference domain. & Depth, surface and contour errors with units and separate completeness measures.\\
+Week 8 & Student, supervisor at review & Repeat the edit and add a dimensioned operation. Re-run the reproducibility entry point and package the study. & Reopened editable assets, dimensional check, paired analysis and updated report.\\
+\bottomrule
+\end{tabularx}\par
+\captionof{table}[Eight-week plan for the next project phase]{Proposed next-phase schedule, responsibilities and verifiable outputs.}\label{tab:next-phase}
+\end{minipage}\end{center}
+
+The first milestone requires a complete matched training result on a small pilot with shared decoded targets. Use the same starting point positions and colors, and document any different initialization mechanics of the stock trainer. Reproduce the position learning-rate horizon for each declared budget. Compare scores scene by scene with equal scene weight when aggregating. A run that fails must retain its failure record so the final denominator stays clear.
+
+Geometry claims require a reference with verified scale and a reconstruction-to-reference transformation estimated from control evidence. Freeze that transformation before scoring. Evaluate error at measured corresponding locations and coverage over the visible reference region. Report boundary regions separately because an aggregate dominated by large planar surfaces can obscure low support around thin structures.
+
+\clearpage
+\subsection{Criteria for extending the project}
+For the budget study, the next phase should retain baseline and candidate results at their realized counts, fixed update budgets and synchronized time probes. A positive outcome requires a useful paired quality and size trade-off that persists across the matched cases. A single scoring-parity fixture allows the evaluator to be checked before expensive training. It gives no direct estimate of the paired training effect.
+
+For the geometry study, preregister the tolerance from the survey uncertainty and the intended design operation. Record the reference scale, alignment residual and coverage mask separately. Use a simple plane or calibrated object to test depth units and mesher orientation before moving to a detailed scene. The primary geometry result should include error at surveyed locations, completeness at the chosen tolerance and a separate review of thin and high-curvature surfaces. If the reference cannot support that tolerance, scope the mesh finding to supported regions and local editing.
+
+For the design handoff, add one operation with a known target dimension such as a measured planar offset. Run the same operation in baseline and candidate assets where homologous surface support exists. A second Blender process should verify the numerical change, the affected vertex selection and the saved transform. A post-edit export provides an additional interoperability check. The Room tabletop example is the operational control for this work.
+
+The December local-detail experiments illustrate a reason to preserve the geometry boundary. In a two-room development batch the registered actions recovered zero exact held-out words, even though some character errors fell and an exploratory single-scale control recovered one physical view in two seeds. Local image readability is an additional rendering task. Testing engraved shape would require reference geometry sampled at the scale of the relief. A future detail study should freeze the target views and decision rules before scoring and keep readability, geometric deviation and editability as independent outcomes [\hyperlink{evE15}{E15}].
+
+At the final review, the package should link each claim to a figure, measurement and corresponding source record. A completed pilot can still justify scaling only one part of the study. Failure to meet image, surface or editing criteria has different remedies. Preserving the raw measurements at each stage lets subsequent design changes address the observed failure.

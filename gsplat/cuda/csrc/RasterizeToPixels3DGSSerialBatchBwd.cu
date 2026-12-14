@@ -23,8 +23,12 @@
 #    include <ATen/Dispatch.h>
 #    include <ATen/core/Tensor.h>
 #    include <ATen/cuda/Atomic.cuh>
+#    include <ATen/ops/sort.h>
+#    include <ATen/ops/zeros.h>
 #    include <c10/cuda/CUDAStream.h>
 #    include <cooperative_groups.h>
+#    include <cstdlib>
+#    include <cstring>
 
 #    include "Common.h"
 #    include "Rasterization.h"
@@ -71,7 +75,8 @@ __global__ void rasterize_to_pixels_3dgs_bwd_kernel(
     vec2 *__restrict__ v_means2d,      // [..., N, 2] or [nnz, 2]
     vec3 *__restrict__ v_conics,       // [..., N, 3] or [nnz, 3]
     scalar_t *__restrict__ v_colors,   // [..., N, CDIM] or [nnz, CDIM]
-    scalar_t *__restrict__ v_opacities // [..., N] or [nnz]
+    scalar_t *__restrict__ v_opacities, // [..., N] or [nnz]
+    float *__restrict__ warp_grads
 )
 {
     auto block              = cg::this_thread_block();
@@ -292,6 +297,27 @@ __global__ void rasterize_to_pixels_3dgs_bwd_kernel(
             warpSum(v_opacity_local, warp);
             if(warp.thread_rank() == 0)
             {
+                if(warp_grads != nullptr)
+                {
+                    // Each tile intersection has one private slot per warp.
+                    const int64_t intersection = range_start + batch_end_offset - t;
+                    const int64_t slot = intersection * (block_size / 32) + tr / 32;
+                    float *grad = warp_grads + slot * (CDIM + 8);
+#    pragma unroll
+                    for(uint32_t k = 0; k < CDIM; ++k)
+                    {
+                        grad[k] = v_rgb_local[k];
+                    }
+                    grad[CDIM] = v_conic_local.x;
+                    grad[CDIM + 1] = v_conic_local.y;
+                    grad[CDIM + 2] = v_conic_local.z;
+                    grad[CDIM + 3] = v_xy_local.x;
+                    grad[CDIM + 4] = v_xy_local.y;
+                    grad[CDIM + 5] = v_xy_abs_local.x;
+                    grad[CDIM + 6] = v_xy_abs_local.y;
+                    grad[CDIM + 7] = v_opacity_local;
+                    continue;
+                }
                 int32_t g        = id_batch[t]; // flatten index in [I * N] or [nnz]
                 float *v_rgb_ptr = (float *)(v_colors) + CDIM * g;
 #    pragma unroll
@@ -320,6 +346,56 @@ __global__ void rasterize_to_pixels_3dgs_bwd_kernel(
             }
         }
     }
+}
+
+template<uint32_t CDIM>
+__global__ void reduce_rasterize_grads_in_order(
+    const int64_t n_isects,
+    const int64_t warps_per_tile,
+    const int32_t *__restrict__ gaussian_ids,
+    const int64_t *__restrict__ intersection_order,
+    const float *__restrict__ warp_grads,
+    vec2 *__restrict__ v_means2d_abs,
+    vec2 *__restrict__ v_means2d,
+    vec3 *__restrict__ v_conics,
+    float *__restrict__ v_colors,
+    float *__restrict__ v_opacities
+)
+{
+    const int64_t start = static_cast<int64_t>(blockIdx.x) * blockDim.x + threadIdx.x;
+    if(start >= n_isects || (start > 0 && gaussian_ids[start] == gaussian_ids[start - 1]))
+    {
+        return;
+    }
+
+    // Stable sort preserves tile order for each Gaussian. Sum its warp slots
+    // in that order so block scheduling cannot change the floating-point sum.
+    const int32_t gaussian = gaussian_ids[start];
+    float sum[CDIM + 8] = {};
+    for(int64_t i = start; i < n_isects && gaussian_ids[i] == gaussian; ++i)
+    {
+        const float *grads = warp_grads + intersection_order[i] * warps_per_tile * (CDIM + 8);
+        for(int64_t warp = 0; warp < warps_per_tile; ++warp)
+        {
+#    pragma unroll
+            for(uint32_t k = 0; k < CDIM + 8; ++k)
+            {
+                sum[k] += grads[warp * (CDIM + 8) + k];
+            }
+        }
+    }
+#    pragma unroll
+    for(uint32_t k = 0; k < CDIM; ++k)
+    {
+        v_colors[static_cast<int64_t>(gaussian) * CDIM + k] = sum[k];
+    }
+    v_conics[gaussian] = {sum[CDIM], sum[CDIM + 1], sum[CDIM + 2]};
+    v_means2d[gaussian] = {sum[CDIM + 3], sum[CDIM + 4]};
+    if(v_means2d_abs != nullptr)
+    {
+        v_means2d_abs[gaussian] = {sum[CDIM + 5], sum[CDIM + 6]};
+    }
+    v_opacities[gaussian] = sum[CDIM + 7];
 }
 
 void launch_rasterize_to_pixels_3dgs_bwd_kernel(
@@ -380,9 +456,39 @@ void launch_rasterize_to_pixels_3dgs_bwd_kernel(
         "in -DGSPLAT_NUM_CHANNELS=... (see gsplat/cuda/csrc/Config.h)."
     );
 
+    const char *ordered = std::getenv("GSPLAT_ORDERED_RASTER_BACKWARD");
+    const bool ordered_backward = ordered != nullptr && std::strcmp(ordered, "1") == 0;
+    const int32_t *sorted_ids = nullptr;
+    const int64_t *sorted_intersections = nullptr;
+    at::Tensor gaussian_ids, intersection_order;
+    if(ordered_backward)
+    {
+        TORCH_CHECK(tile_size * tile_size % 32 == 0, "Ordered raster backward requires full warps per tile");
+        std::tie(gaussian_ids, intersection_order) = at::sort(
+            flatten_ids, /*stable=*/true, /*dim=*/0, /*descending=*/false
+        );
+        sorted_ids = gaussian_ids.const_data_ptr<int32_t>();
+        sorted_intersections = intersection_order.const_data_ptr<int64_t>();
+    }
+
     auto launch_kernel = [&]<typename ChannelsT>()
     {
         constexpr uint32_t CDIM = ChannelsT::value;
+        const int64_t warps_per_tile = tile_size * tile_size / 32;
+        float *warp_grads = nullptr;
+        at::Tensor partials;
+        if(ordered_backward)
+        {
+            partials = at::zeros({n_isects, warps_per_tile, CDIM + 8}, means2d.options());
+            warp_grads = partials.data_ptr<float>();
+        }
+        vec2 *abs_grads = v_means2d_abs.has_value()
+                             ? reinterpret_cast<vec2 *>(v_means2d_abs.value().data_ptr<float>()) : nullptr;
+        auto *means_grads = reinterpret_cast<vec2 *>(v_means2d.data_ptr<float>());
+        auto *conic_grads = reinterpret_cast<vec3 *>(v_conics.data_ptr<float>());
+        auto *color_grads = v_colors.data_ptr<float>();
+        auto *opacity_grads = v_opacities.data_ptr<float>();
+        auto stream = at::cuda::getCurrentCUDAStream();
 
         int64_t shmem_size
             = tile_size * tile_size * (sizeof(int32_t) + sizeof(vec3) + sizeof(vec3) + sizeof(float) * CDIM);
@@ -398,7 +504,7 @@ void launch_rasterize_to_pixels_3dgs_bwd_kernel(
         }
 
         rasterize_to_pixels_3dgs_bwd_kernel<CDIM, float>
-            <<<grid, threads, shmem_size, at::cuda::getCurrentCUDAStream()>>>(
+            <<<grid, threads, shmem_size, stream>>>(
                 I,
                 N,
                 n_isects,
@@ -421,13 +527,24 @@ void launch_rasterize_to_pixels_3dgs_bwd_kernel(
                 last_ids.const_data_ptr<int32_t>(),
                 v_render_colors.const_data_ptr<float>(),
                 v_render_alphas.const_data_ptr<float>(),
-                v_means2d_abs.has_value() ? reinterpret_cast<vec2 *>(v_means2d_abs.value().data_ptr<float>()) : nullptr,
-                reinterpret_cast<vec2 *>(v_means2d.data_ptr<float>()),
-                reinterpret_cast<vec3 *>(v_conics.data_ptr<float>()),
-                v_colors.data_ptr<float>(),
-                v_opacities.data_ptr<float>()
+                abs_grads,
+                means_grads,
+                conic_grads,
+                color_grads,
+                opacity_grads,
+                warp_grads
             );
         C10_CUDA_KERNEL_LAUNCH_CHECK();
+        if(ordered_backward)
+        {
+            constexpr int threads_per_block = 128;
+            reduce_rasterize_grads_in_order<CDIM>
+                <<<(n_isects + threads_per_block - 1) / threads_per_block, threads_per_block, 0, stream>>>(
+                    n_isects, warps_per_tile, sorted_ids, sorted_intersections, warp_grads, abs_grads,
+                    means_grads, conic_grads, color_grads, opacity_grads
+                );
+            C10_CUDA_KERNEL_LAUNCH_CHECK();
+        }
     };
     const bool dispatched = dispatch::dispatch(SupportedChannels{channels}, std::move(launch_kernel));
     TORCH_CHECK(dispatched, "dispatch failed: no matching compile-time instantiation for runtime parameters");
@@ -545,7 +662,8 @@ void launch_rasterize_to_pixels_3dgs_bwd_kernels(
                     reinterpret_cast<vec2 *>(v_means2d.data_ptr<float>()),
                     reinterpret_cast<vec3 *>(v_conics.data_ptr<float>()),
                     v_colors.data_ptr<float>(),
-                    v_opacities.data_ptr<float>()
+                    v_opacities.data_ptr<float>(),
+                    nullptr
                 );
                 C10_CUDA_KERNEL_LAUNCH_CHECK();
             }

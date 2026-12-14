@@ -1,0 +1,16 @@
+{
+  "examples/simple_trainer.py": "5961265cfa97f0c6a8b3822d1c1829847c499135364be42dd43da5fb6706b9b4",
+  "examples/datasets/colmap.py": "ed13b867381b6f1c9c7c5cd64d219353840997c1e75721779a13dc51f22a13b7",
+  "examples/splat_initialization.py": "10c557185e2ce91ed3d3e6da37b04cd7d8d5fa4197690534ed686ac10b6da48b",
+  "gsplat/rendering.py": "c6318ba036938d9391c1733caa14ad3fb394223a06a0b4a6af98782e54596a9f",
+  "gsplat/losses.py": "d2730b051727a2a44a69460056627fa291687cefdc18ec8ff5d3c3ee6bea0dea",
+  "gsplat/strategy/budget.py": "90c4debe3ed05d8914163f81aca2e675423d9833c7e0b1e7bafc187f8cb45b00",
+  "gsplat/strategy/default.py": "08628a42fe3664b80275a0f54454b7fc0d55aa632ce24dfdab54ef41c10f290b",
+  "gsplat/strategy/ops.py": "4fbc2c4d7a241b96ba453a63995fde185a7b1a5790996bb12c19ab3fb3e03a9b",
+  "gsplat/strategy/allocation.py": "9cf7b8da46eedda3e9239ff042838d60046827900e16cceffdc1f1727caa83e1",
+  "scripts/download-room-small.py": "cc9285da414f89d251d56a93bcb8b3f04306f28a6c38e435bfe75a19eac290bd",
+  "scripts/run_a05_mip360.py": "b41607f44eeb6ae22ea9ea13ea74b5df8c8c9d76bb3ccd40c2b78d51a7f357e2",
+  "scripts/a05_mip360_worker.py": "d0bdee6695d8f0c9bc70342b3bd7d63d0ba75edf67d9d92ef64b60779c35b5f9",
+  "scripts/run_a06_mip360.py": "55d098157e605ceaa7ffde80c5e0599f5a4b817491065d7544e4afd61cb72398",
+  "gsplat/optimizers/selective_adam.py": "61532b478b8916d9bf50b0990aa25c9ba4996ae7c6a3884448a0038c4e6d152f"
+}
