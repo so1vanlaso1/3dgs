@@ -1,0 +1,30 @@
+\section{Conclusion and future work}
+\subsection{Summary of contributions}
+DRGS cut mean training time by 47.1\% against the matched baseline. On official cameras it improved SSIM and LPIPS over local FastGS in all nine scenes, including four where PSNR fell. The separate Room prototype demonstrated that an edit can survive reloading.
+
+\matrixbox{Final assessment against the project requirements}{llY}{ID & Outcome & Evidence}{
+R1 & Met & All 246 decoded official targets matched both archives. The recorded split kept them outside fitting.\\
+R2 & Met & One schedule and one cutoff rule applied to every scene. Only Room chose the shorter depth.\\
+R3 & Missed & Nine primary cases and five repeats passed. Bicycle 44 failed both clipped SSIM checks.\\
+R4 & Measured & The matched speed factor was $1.89\times$. One of nine scenes reached the advisory $2\times$ target.\\
+R5 & Met & DRGS exceeded both base FastGS averages on all three measures.\\
+R6 & Missed tiers & Resource figures were recorded. Each registered tier remained beyond the measured result.\\
+R7 & Met & The unsuccessful structural refinement study remains recorded separately from the official measurement.\\
+R8 & Met & The prototype retained the selected 14-vertex edit after reopening.\\
+R9 & Pending & No matched DRGS mesh and edit have been verified.}
+
+\subsection{Research limitations}
+The dual-range comparison shows a small perceptual gain alongside a structural trade-off. The measured speedup belongs to the full schedule. The result cannot establish a training speed advantage over FastGS. Hardware and timing boundaries differ. One official seed also leaves the variation of the final mean across initializations unknown. The failed development repeat shows why that uncertainty deserves explicit mention.
+
+\topic{A four-week plan for mesh integration}
+The training study is closed. The proposed next phase uses existing checkpoints and begins after project review. Its purpose is to test the link between reconstruction and design while keeping the official image benchmark fixed.
+
+\matrixbox{Proposed integration work and acceptance evidence}{P{1.6cm}P{3.25cm}YY}{Period & Lead & Work & Acceptance evidence}{
+Week 1 & \AuthorName & Locate the Room DRGS checkpoint and a control with matching inputs. Verify camera poses, normalization and depth conventions. & A manifest records file hashes, shared cameras, scene bounds and extraction settings.\\
+Week 2 & \AuthorName & Fuse depth for both models with one voxel grid and one masking rule. Save the raw and cleaned meshes separately. & Report face counts, components, boundary edges and extraction time for each stage.\\
+Week 3 & \AuthorName & Inspect the three Room crops. Select the same tabletop region on each surface, apply a lift and reopen both files. & Paired views, selected vertex counts and measured displacement inside and outside each selection.\\
+Week 4 & \AuthorName, with review proposed to \LecturerName & Compare geometry and image findings. Prepare the design demonstration and rehearse the defense. & A reproducible comparison, editable objects and a timed presentation documenting failures.}
+
+\textbf{Decision rule.} An edit passes if the selected patch is connected, the intended motion survives reopening within $10^{-5}$ scene units and all other vertices remain fixed within that tolerance. A lower face count alone cannot establish better geometry. Report new gaps and lost supports even if the edit passes.
+
+\textbf{Contingency.} If only the DRGS checkpoint survives, report a single-model feasibility test. If only RGB examples survive, retain the existing prototype demonstration and leave R9 open. Recovering calibrated depth requires access to the model or a verified depth export.

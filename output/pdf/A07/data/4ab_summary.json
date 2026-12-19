@@ -1,0 +1,167 @@
+{
+  "stage": "4AB",
+  "development_only": true,
+  "primary": "short",
+  "primary_quality_pass": true,
+  "quality_winners": [
+    "short",
+    "long"
+  ],
+  "joint_winners": [],
+  "policies": {
+    "short": {
+      "adaptive": {
+        "quality_misses": [],
+        "quality_passes": 5,
+        "speed_misses": [
+          "counter",
+          "flowers",
+          "bonsai",
+          "bicycle",
+          "garden"
+        ],
+        "joint_passes": 0,
+        "speedup": 1.869484864131298,
+        "min_speedup": 1.7602897990689852,
+        "improves_band": [],
+        "regressions": [],
+        "contribution_pass": false,
+        "original_psnr": 26.28692130795467,
+        "original_ssim": 0.8169485555607457,
+        "original_lpips_vgg": 0.25263448783257647,
+        "png_psnr": 26.283119236766854,
+        "png_ssim": 0.8187429963163595,
+        "png_lpips_vgg": 0.20985553261563022
+      },
+      "band": {
+        "quality_misses": [],
+        "quality_passes": 5,
+        "speed_misses": [
+          "counter",
+          "flowers",
+          "bonsai",
+          "bicycle",
+          "garden"
+        ],
+        "joint_passes": 0,
+        "speedup": 1.8731175198262007,
+        "min_speedup": 1.7631882557686234,
+        "improves_band": [],
+        "regressions": [],
+        "contribution_pass": false,
+        "original_psnr": 26.28692130795467,
+        "original_ssim": 0.8169485555607457,
+        "original_lpips_vgg": 0.25263448783257647,
+        "png_psnr": 26.283119236766854,
+        "png_ssim": 0.8187429963163595,
+        "png_lpips_vgg": 0.20985553261563022
+      },
+      "three_quarters": {
+        "quality_misses": [],
+        "quality_passes": 5,
+        "speed_misses": [
+          "counter",
+          "flowers",
+          "bonsai",
+          "bicycle",
+          "garden"
+        ],
+        "joint_passes": 0,
+        "speedup": 1.8731175198262007,
+        "min_speedup": 1.7631882557686234,
+        "improves_band": [],
+        "regressions": [
+          "counter",
+          "flowers",
+          "bonsai",
+          "bicycle",
+          "garden"
+        ],
+        "contribution_pass": false,
+        "original_psnr": 26.240606036185856,
+        "original_ssim": 0.8168607051490063,
+        "original_lpips_vgg": 0.2527338799697273,
+        "png_psnr": 26.236888510981817,
+        "png_ssim": 0.8186574354739695,
+        "png_lpips_vgg": 0.20995131980178913
+      }
+    },
+    "long": {
+      "adaptive": {
+        "quality_misses": [],
+        "quality_passes": 5,
+        "speed_misses": [
+          "counter",
+          "flowers",
+          "bonsai",
+          "bicycle",
+          "garden"
+        ],
+        "joint_passes": 0,
+        "speedup": 1.7014403861399707,
+        "min_speedup": 1.615768914236929,
+        "improves_band": [],
+        "regressions": [],
+        "contribution_pass": false,
+        "original_psnr": 26.30839469368399,
+        "original_ssim": 0.8173299453927657,
+        "original_lpips_vgg": 0.2514066994547764,
+        "png_psnr": 26.304559975352028,
+        "png_ssim": 0.8191215032889538,
+        "png_lpips_vgg": 0.20874630640729142
+      },
+      "band": {
+        "quality_misses": [],
+        "quality_passes": 5,
+        "speed_misses": [
+          "counter",
+          "flowers",
+          "bonsai",
+          "bicycle",
+          "garden"
+        ],
+        "joint_passes": 0,
+        "speedup": 1.704458136256766,
+        "min_speedup": 1.618213884098111,
+        "improves_band": [],
+        "regressions": [],
+        "contribution_pass": false,
+        "original_psnr": 26.30839469368399,
+        "original_ssim": 0.8173299453927657,
+        "original_lpips_vgg": 0.2514066994547764,
+        "png_psnr": 26.304559975352028,
+        "png_ssim": 0.8191215032889538,
+        "png_lpips_vgg": 0.20874630640729142
+      },
+      "three_quarters": {
+        "quality_misses": [],
+        "quality_passes": 5,
+        "speed_misses": [
+          "counter",
+          "flowers",
+          "bonsai",
+          "bicycle",
+          "garden"
+        ],
+        "joint_passes": 0,
+        "speedup": 1.704458136256766,
+        "min_speedup": 1.618213884098111,
+        "improves_band": [],
+        "regressions": [
+          "counter",
+          "flowers",
+          "bonsai",
+          "bicycle",
+          "garden"
+        ],
+        "contribution_pass": false,
+        "original_psnr": 26.261649511688006,
+        "original_ssim": 0.8172372352932152,
+        "original_lpips_vgg": 0.2515070234732435,
+        "png_psnr": 26.25791083228959,
+        "png_ssim": 0.8190321366506023,
+        "png_lpips_vgg": 0.2088418958436964
+      }
+    }
+  }
+}

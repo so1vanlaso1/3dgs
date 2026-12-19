@@ -1,0 +1,108 @@
+\section{Prior work and open problems}
+
+\subsection{From photographs to projected footprints}
+
+Structure from motion estimates camera poses and sparse points from correspondences across views \cite{ref1}. Its output connects a point in the scene to a location in an image. With camera rotation $R$, translation $t$ and intrinsics $K$, a world point $X$ projects according to
+
+\begin{equation}x_c=RX+t,\qquad (u,v,1)^\top=\frac{Kx_c}{(x_c)_z}.\end{equation}
+
+This relation explains why a change in image width requires a corresponding change in the camera matrix. It also shows how pose uncertainty can move an otherwise correct surface in the image.
+
+Neural radiance fields represent density and view-dependent color through a learned function sampled along viewing rays \cite{ref3}. Mip-NeRF 360 extends this line of work to unbounded scenes and provides the indoor and outdoor photographs used here \cite{ref2}. The benchmark supplies realistic clutter, fine edges and large depth ranges.
+
+3D Gaussian Splatting uses a collection of explicit spatial primitives \cite{ref4}. Each has a center, an orientation, three scales, opacity and color coefficients. A primitive can be moved, divided or removed during optimization. The explicit count makes it possible to ask how many parameters the model allocates to a scene and when it adds them.
+
+The following discussion links the shape of a projected footprint to the signal used for growth. This connection matters at tabletop edges, where many pixels can contribute conflicting evidence to the same primitive.
+
+\clearpage
+\subsubsection{How one pixel combines several layers}
+
+Let $Q$ rotate the local axes of a Gaussian into world coordinates, and let $s_1,s_2,s_3$ be its positive scales. Its covariance and an approximate projected covariance are
+
+\begin{equation}\Sigma=Q\,\mathrm{diag}(s_1^2,s_2^2,s_3^2)Q^\top,\qquad \Sigma_p\simeq JR\Sigma R^\top J^\top,\end{equation}
+
+where $J$ is the projection Jacobian at the center. An elongated Gaussian can cover a narrow edge and part of the background at the same time.
+
+For a pixel, index the contributing layers from near to far. Write $\alpha_i$ for opacity after evaluating the projected footprint at that pixel. The color contribution depends on the light transmitted by earlier layers \cite{ref4}.
+
+\begin{equation}T_i=\prod_{j<i}(1-\alpha_j),\qquad w_i=T_i\alpha_i,\qquad C=\sum_i w_i c_i+T_{\rm end}c_{\rm bg}.\end{equation}
+
+Here $c_i$ is the color for the viewing direction, and $c_{\rm bg}$ is the background. The same weights yield an expected depth when their sum is positive.
+
+\begin{equation}D=\frac{\sum_i w_i z_i}{\sum_i w_i}.\end{equation}
+
+\plate{.96}{depth_illustration.png}{Expected depth along a camera ray}{The weighted depth can fall between two contributing layers. Neither layer has to occupy that intermediate position.}
+
+A ray with equal contributions at two and four metres gives an expected depth of three metres. A mesh intersecting the nearer surface would instead return two metres. This difference becomes important when checking geometry near occlusions.
+
+\clearpage
+
+\subsection{Problem one: where should the model grow?}
+
+In the original 3DGS approach, large gradients with respect to a projected center provide evidence that the current primitive should be refined \cite{ref4}. If moving the center would reduce image loss, the optimizer has a direction in which to move it. A single direction can be inadequate when neighboring pixels need different changes.
+
+Consider two contributions to the horizontal coordinate of the same projected mean. One pixel contributes $+0.6$ and another $-0.5$ in arbitrary gradient units. The signed sum is $0.1$. Accumulating their magnitudes instead gives $1.1$. The small signed result conceals the strength of the two opposing requests.
+
+AbsGS addresses this cancellation by preserving absolute component contributions before they can cancel \cite{ref6}. The resulting statistic can expose structure within a large footprint. Its magnitude also changes. Replacing a signed statistic with an absolute one while carrying over the same threshold can admit many additional parents.
+
+\grid{Consequences of two gradient summaries.}{p{.24\linewidth}YY}{Signal & Useful property & Risk}{Signed & Preserves the net direction of a displacement. & Opposing pixel contributions can cancel.\\ Absolute & Retains evidence of conflicting local changes. & More parents may qualify under the same numeric threshold.}
+
+The distinction motivates a factorial comparison. Holding the split operator fixed while varying the statistic and threshold lets us examine how much growth follows from eligibility alone. The test also guards against attributing the effect of a lower effective threshold to a new ranking rule.
+
+\clearpage
+
+\subsection{Problem two: how much growth is affordable?}
+
+The gsplat library separates the renderer from the strategy that changes the primitive set \cite{ref5}. This makes a controlled comparison feasible. Both arms can use the same rasterization code while making different decisions about which parameters to create.
+
+Resource-constrained approaches such as Taming 3DGS treat the number of Gaussians as an explicit design variable \cite{ref12}. This changes the question from whether a primitive warrants refinement to whether it warrants one of a limited number of available additions. These questions coincide only when every eligible parent fits.
+
+\grid{Three situations under a scheduled ceiling.}{rrrY}{Eligible & Slots & Admitted & What determines growth?}{120 & 200 & 120 & Eligibility alone determines the selected set.\\ 200 & 120 & 120 & Ranking determines which 120 parents receive additions.\\ 200 & 0 & 0 & The ceiling blocks all additions.}
+
+The rows are illustrative. They show why final count alone cannot reveal the role of ranking. A model can finish below its ceiling even after earlier events were constrained. Pruning may free space after an event, and a later threshold may admit very few parents.
+
+For this reason the project records the live count, scheduled target, number eligible, number selected and removals at each event. A controlled change to the score is most informative at a budget where at least some parents must compete. Section~\ref{ranking} returns to this issue using a tighter Room ceiling.
+
+\clearpage
+\subsubsection{The cost of changing a representation}
+
+A split immediately changes the function rendered by a model. Even if two children occupy approximately the same region as their parent, their projected opacities overlap differently. New parameter states must then adapt. An image taken immediately after a split can look worse than one produced just before it.
+
+The cost has a computational side. A strategy that collects additional image evidence can spend longer per early update. If the resulting model remains smaller, later updates can become cheaper. This interaction means an equal number of optimizer updates and an equal amount of wall time address different questions.
+
+\grid{What each comparison holds fixed.}{p{.24\linewidth}YY}{Comparison & Question & Remaining difference}{Equal updates & How much quality does each policy obtain after the same number of steps? & Elapsed time and live count.\\ Equal time & Which output is available at a given time? & Number of completed updates.\\ Same pre-event state & What changes immediately after a particular operation? & Recovery over subsequent steps.}
+
+The primary study uses equal updates because it compares growth histories under an identical camera sequence. A second Room study samples checkpoints near common time budgets. A later experiment branches from a shared state to examine short-term recovery. Appendix~\ref{later} keeps these later tests separate from the main comparison.
+
+A useful choice of policy depends on the stage that limits the application. A workstation preparing a model once may favor a smaller checkpoint and faster subsequent rendering even if early training takes longer.
+
+\clearpage
+
+\subsection{Problem three: how does a view become a surface?}
+
+Curless and Levoy combine range observations in a volumetric signed distance representation \cite{ref9}. Each observation updates a neighborhood of the measured surface. Integrating several viewpoints can reduce isolated noise and produce a connected zero crossing. Marching Cubes extracts triangles from changes in sign across a grid \cite{ref14}.
+
+An alternative is Poisson surface reconstruction, which estimates a surface from oriented points \cite{ref15}. That route would require a consistent normal estimate for each input point. Using camera depth directly preserves a per-view visibility test.\par The source of the range observation matters. A sensor estimates distance through a physical capture process. A Gaussian renderer computes a statistic of learned contributions. Both can be projected into the same grid, but they carry different errors. A biased expected depth can produce a smooth surface in the wrong position.
+
+SuGaR introduces surface alignment into the Gaussian reconstruction process \cite{ref8}. Two-dimensional Gaussian Splatting uses oriented planar elements and geometric constraints \cite{ref13}. Both approaches address geometry earlier in the pipeline. They are valuable alternatives when the main goal is accurate surface reconstruction.
+
+\grid{Routes from observations to a polygon model.}{p{.25\linewidth}YY}{Route & Advantage & Constraint here}{Sensor fusion & Directly uses measured depth. & No equivalent channel in the public RGB scenes.\\ Rendered depth & Applies to both trained models and all scenes. & Can place surfaces between visible layers.\\ Surface-aware training & Shapes the representation around geometry. & Changes the learning problem as well as extraction.}
+
+The present study fixes the downstream procedure so that differences between raw meshes can be interpreted in relation to the fitted models. This choice sacrifices the opportunity to optimize each surface independently.
+
+\clearpage
+
+\subsection{Research gap and evaluation strategy}
+
+The practical gap is the handoff between a rendering decision and a design operation. The gradient statistic controls which spatial regions may receive capacity. The budget determines how many of those requests are accepted. The resulting depth maps determine which regions receive surface support. A later editor operates on the connectivity that survives these decisions.
+
+Three kinds of evidence are needed. First, pixel error and structural similarity describe different aspects of image agreement. SSIM measures local structure \cite{ref10}, while LPIPS compares learned features \cite{ref11}. They can disagree even when average squared error decreases.
+
+Second, a mesh needs its own measurements. Connected components reveal fragmentation. Boundary edges expose openings. Neither has a universally optimal count because a scene can contain several genuinely separate objects. Depth coverage and common-support error help distinguish a missing region from a displaced one.
+
+Third, editing requires a test outside the reconstruction program. A saved project can contain a valid mesh yet display an unevaluated shape key. Reading the evaluated coordinates in a new process checks that the intended transformation actually took effect.
+
+\grid{Evidence carried forward from the literature review.}{YY}{Open question & Experimental response}{Can cancellation hide a growth request? & Cross the gradient statistic with the threshold.\\ Does a score affect allocation? & Count binding events and repeat the comparison at a tighter cap.\\ Does image quality predict usability? & Inspect depth, raw topology and reopened geometry separately.}
+
+The next chapter develops the selected method by comparing alternatives at each of these decisions.
+

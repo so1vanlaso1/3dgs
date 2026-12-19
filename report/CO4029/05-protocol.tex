@@ -1,0 +1,107 @@
+\section{Implementation and experimental controls}
+
+\subsection{Preparing the public and local scenes}
+
+The four public indoor scenes come from Mip-NeRF 360 \cite{ref2}. The loader reads the factor-two images and their supplied COLMAP reconstructions. It rescales each camera to the actual dimensions of its image. Training then uses the prepared images at factor one, avoiding a second reduction.
+
+\grid{Scene inputs. Garden belongs to the separate transfer experiment.}{Yrrrr}{Scene & Fit & Evaluate & Image size & Initial count}{Room & 272 & 39 & $1557\times1038$ & 112,627\\ Counter & 210 & 30 & $1558\times1038$ & 155,767\\ Kitchen & 244 & 35 & $1558\times1039$ & 241,367\\ Bonsai & 255 & 37 & $1559\times1039$ & 206,613\\ Museum matte & 21 & 3 & $834\times463$ & 90,000\\ \midrule Garden & 161 & 24 & $1297\times840$ & 138,766}
+
+\plate{1}{scene_photos.jpg}{Evaluation photographs from the five primary scenes}{The first evaluation image in each scene, resized for display. Scoring uses the actual resolutions listed above.}
+
+The loader inverts the distributed world-to-camera transforms and applies the same normalization to points and camera centers. The factor-four Garden study uses its own image resolution. Its results are reported separately because both scene type and sampling scale change.
+
+The public indoor views were inspected during development. They are withheld from the optimizer but cannot be treated as a blind test of the final design. The distinction affects the strength of a generalization claim even when no evaluation image enters a training batch.
+
+\clearpage
+\subsubsection{Building the local museum comparison}
+
+The museum recording presents a different preparation problem. The camera trajectory and RGB-D alignment must be established before fitting. A bounded matte segment was chosen because registration could be checked locally. Applying the same claim to the full museum route would require a separate trajectory audit.
+
+The local map registered 92 of 92 fitting cameras at approximately ten observations per second. Spatially withheld checks yielded a median 3D separation of 8.34 mm and median reprojection discrepancy of 0.468 pixels. These values describe consistency within the local mapping procedure.
+
+\grid{From the local map to the paired learning experiment.}{p{.28\linewidth}Y}{Stage & Selection or control}{Mapping & Associate fitting images and depth records. Exclude reserved depth identities from the fitting tracks.\\ Localization & Estimate the three evaluation poses from RGB against the fixed map.\\ Initialization & Retain 90,000 representatives supported by fitting depth, separated viewpoints and free-space consistency.\\ Paired training & Use 21 fitting frames and three reserved cameras for both arms.}
+
+The fitting segment spans 6.008--13.817 seconds. All three evaluation images fall inside that interval. They test nearby viewpoints along a short route. They do not establish performance when revisiting the room from a distant camera.
+
+The local pair uses a depth term during fitting. Its effect is held constant within the pair. Consequently the public and local results answer related questions under different supervision conditions. Pooling all five into a single average would conceal this distinction.
+
+\clearpage
+
+\subsection{Pair construction and training}
+
+A pair begins with the same initial Gaussian arrays. The run manifest identifies the fitting cameras by order and records hashes of the evaluation targets. The two arms share the objective within each scene, the number of updates and the rendering settings.
+
+\grid{Primary training configuration.}{p{.37\linewidth}Y}{Setting & Value}{Seed and batch size & 42 and one image per update\\ Optimization horizon & 7,000 completed updates\\ Rendering & Packed representation, spherical harmonics through degree three\\ Refinement indices & 600 through 5,900 in increments of 100\\ Opacity reset & Index 3,000 after growth and pruning\\ Candidate ceiling & 700,000 public and 180,000 local\\ Camera optimization & Disabled}
+
+The zero-based loop index is distinct from the number of completed updates. The first growth event at index 600 follows update 601. The strict stop at 6,000 gives 54 events. The refinement callback exits before a second reset at that stop index.
+
+After growth, primitives with opacity below 0.005 are pruned. After index 3,000 the size rule also removes primitives whose maximum scale exceeds $0.1s_{\rm scene}$. At the reset, opacity is capped at 0.01 and its optimizer moments are reset. These changes explain why a live-count curve can drop even when its scheduled ceiling rises.
+
+The extractor receives the final post-update checkpoint. A saved model from immediately before the last optimization step would correspond to a different state from the one reported in the final evaluation.
+
+\clearpage
+\subsubsection{Training losses and implementation environment}
+
+For fitted color $C$ and target image $I$, both policies minimize a combination of absolute pixel error and structural dissimilarity \cite{ref10}.
+
+\begin{equation}L_{\rm RGB}=0.8\,{\rm mean}_{p,c}|C_{pc}-I_{pc}|+0.2(1-{\rm SSIM}(C,I)).\end{equation}
+
+With a mask, the absolute term averages included pixels. The structural term uses zeros at excluded positions in both images. Adam updates separate parameter families, with the center learning rate scaled to the scene and decayed over time.
+
+For the local segment the objective adds $0.01L_D$. Let $q_j$ be the positive confidence of a valid aligned fitting measurement $z_j$ and $\widehat z_j$ the sampled expected depth. The inverse-depth term is
+
+\begin{equation}L_D=s_{\rm scene}\frac{\sum_j q_j|\mathrm{disp}(\widehat z_j)-1/z_j|}{\max(\sum_j q_j,10^{-8})}.\end{equation}
+
+The predicted disparity is reciprocal depth for positive finite predictions and zero otherwise. Empty support contributes zero. No curvature or sensor-opacity penalty enters the primary comparison.
+
+\grid{Recorded workstation for the main study.}{p{.27\linewidth}Y}{Component & Configuration}{Compute & Ryzen 5 3500, approximately 16 GiB RAM, GTX 1660 SUPER with 6 GiB device memory\\ Training & Windows, Python 3.12.10, PyTorch 2.9.1 with CUDA 12.8, locally modified gsplat 1.6.0\\ Geometry & Open3D 0.20.0 and Blender 4.5.4 LTS}
+
+Hardware matters particularly for elapsed time. The later A07 experiments use different workers and remain outside the workstation timing comparison.
+
+\clearpage
+
+\subsection{Image and resource measurements}
+
+For an evaluation image with intensities in $[0,1]$, compute the mean squared error over pixels and channels. Its peak signal-to-noise ratio is
+
+\begin{equation}{\rm PSNR}_v=10\log_{10}(1/{\rm MSE}_v).\end{equation}
+
+Average the per-view decibel scores within each scene. For a pair with $n$ targets, the reported difference is
+
+\begin{equation}\Delta P=\frac{1}{n}\sum_{v=1}^n(P_{A,v}-P_{B,v}).\end{equation}
+
+Converting a pooled pixel error to decibels would give a different statistic because the logarithm is nonlinear. Pairing the same targets also makes it possible to count how often an apparent improvement occurs.
+
+The trainer records floating-point scores. A separate audit decodes the archived 8-bit comparison panels, verifies the target halves and recomputes per-view differences. Quantization can slightly change the last digits. The audit is used for sensitivity analysis, with the original trainer values retained as the primary results.
+
+\grid{Definitions for resource comparisons.}{p{.27\linewidth}Y}{Quantity & Measurement}{Training time & Trainer loop through the last update, including initial evaluation.\\ Peak allocation & Maximum tensor allocation reported by PyTorch. Display and driver memory are outside this quantity.\\ Render rate & Reciprocal of mean synchronized render-call time on the final evaluation images.\\ Checkpoint size & Byte length of the file supplied to extraction divided by $2^{20}$.}
+
+A render-call rate measures one component of an interactive application. Loading, camera navigation, display and network latency would require an end-to-end viewer measurement.
+
+\clearpage
+\subsubsection{Surface support and depth discrepancy}
+
+For a triangular mesh, an edge incident to one triangle is a boundary edge. A large boundary count can signal a hole or simply an extensive open crop. Two triangles belong to the same connected component when a chain of shared edges links them. A detached thin structure can add a component while retaining correct scene content.
+
+The three reserved D455 images contain 1,158,426 pixels. Restricting sensor depth to 0.3--6 m leaves 977,442 observations. A local $3\times3$ range check retains 918,331 stable pixels. Let $S$ be this stable set and $V_i$ the valid predictions for output $i$. Then
+
+\begin{equation}{\rm coverage}_i=\frac{|S\cap V_i|}{|S|},\qquad U=S\cap\bigcap_i V_i.\end{equation}
+
+For a pixel $p$ in $U$, define $\delta_i(p)=100(\widehat z_i(p)-z_{\rm sensor}(p))$ when the two depths are in metres. A negative value in centimetres places the prediction nearer the camera. Report both the median signed value and the median of the absolute values.
+
+\grid{Different intersections used for different questions.}{p{.36\linewidth}Y}{Comparison & Common support}{Two Gaussian predictions & 916,892 stable pixels with both expected depths.\\ Two primary raw meshes & 881,411 stable pixels with both first hits.\\ Grid sensitivity & Stable pixels valid in both Gaussian outputs and all six mesh predictions.}
+
+Errors on different supports cannot be subtracted as though the pixels were identical. The grid study therefore recomputes even the original resolution on the stricter intersection. Spatially adjacent pixels also share calibration and scene structure. Their large count does not imply hundreds of thousands of independent trials.
+
+\clearpage
+
+\subsection{Reproduction and artifact identity}
+
+The public Room replay provides a compact way to check the pipeline. The input manifest describes 311 images at $1557\times1038$ and 112,627 initial points. A separate record fixes the training order. The first five stored indices are 71, 149, 74, 119 and 215. This short prefix is a diagnostic aid. The entire ordered list is required for comparison.
+
+\grid{Trace from input photographs to evaluated geometry.}{p{.24\linewidth}Y}{Record & Link to the next stage}{Input audit & Camera dimensions, decoded images, sparse point count and split identity determine the training inputs.\\ Training manifest & Configuration, ordered indices and final checkpoint digest identify the fitted model.\\ Extraction record & Checkpoint digest, camera identities, grid and masks define the raw surface.\\ Cleanup history & Source digest and counts after each pass locate changes to the geometry.\\ Reopening record & Saved project identity, selected patch and evaluated displacement link the change to the file.}
+
+The Room replay's training checkpoint digest begins with \texttt{3b16161cd762aeff}. The extractor recorded the same digest. This check matters when several runs have similar file names and different final counts. A filename alone could associate a result with the wrong surface.
+
+Appendix~\ref{replay} gives the entry point and source records. The museum analysis depends on the private RGB-D stream and its alignment data. The retained measurements support inspection of the reported comparison, while independent reconstruction of that segment would also require those inputs.
+

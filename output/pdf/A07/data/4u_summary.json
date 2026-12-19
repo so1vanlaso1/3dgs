@@ -1,0 +1,11 @@
+{
+  "development_only": true,
+  "seed": 42,
+  "primary": "refit",
+  "fresh_a0": false,
+  "strict_both": [],
+  "strict_and_png_both": [],
+  "primary_confirmed": false,
+  "contribution_pass": false,
+  "color_used_both": false
+}

@@ -1,0 +1,57 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\usepackage{amsmath,amssymb,booktabs,tabularx,graphicx,fancyhdr,float,caption,lastpage,tikz}
+\usepackage[top=3cm,bottom=3cm,left=2cm,right=2cm]{geometry}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{figures/}}
+\newcommand{\ReportTitle}{A07: Faster Training for 3D Gaussian Splatting}
+\newcommand{\LecturerName}{Nguyễn Tuấn Khôi}
+\newcommand{\AuthorName}{Nguyễn Vũ Long}
+\newcommand{\CourseFooter}{CO4029 -- HK261}
+\newcommand{\ReportCity}{Ho Chi Minh City}
+\newcommand{\ReportMonthYear}{January 2027}
+\hypersetup{pdftitle={\ReportTitle},pdfauthor={\AuthorName},pdflang=en}
+\input{university}
+\setlength{\headsep}{12pt}
+\setlength{\footskip}{26pt}
+\setlength{\emergencystretch}{2em}
+\setlength{\parskip}{6pt}
+\setlength{\parindent}{0pt}
+\linespread{1.24}
+\renewcommand{\arraystretch}{1.2}
+\counterwithin{figure}{section}
+\counterwithin{table}{section}
+\captionsetup{font=small,labelfont=bf,justification=raggedright,singlelinecheck=false}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\chart}[3]{\begin{figure}[H]\centering\includegraphics[width=.94\linewidth]{#1}\caption[#2]{#3}\label{fig:#1}\end{figure}}
+\makeatletter\newcommand{\rawrows}[1]{\@@input data/#1.tex }\makeatother
+\newcommand{\results}[4]{\begin{table}[H]\centering\small\renewcommand{\arraystretch}{1.03}\caption{#1}\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}#2@{}}\toprule #3\\\midrule\rawrows{#4}\bottomrule\end{tabular*}\end{table}}
+\newcommand{\matrixbox}[4]{\begin{table}[H]\small\caption{#1}\begin{tabularx}{\linewidth}{@{}#2@{}}\toprule #3\\\midrule #4\\\bottomrule\end{tabularx}\end{table}}
+\newcommand{\topic}[1]{\clearpage\subsection{#1}}
+\definecolor{sea}{HTML}{007D70}
+\definecolor{navy}{HTML}{30577A}
+\begin{document}
+\hypersetup{pageanchor=false}
+\input{cover}
+\pagenumbering{roman}\hypersetup{pageanchor=true}
+\fancyfoot[R]{\scriptsize\ttfamily Page \thepage}
+\input{preface}
+\clearpage\pagenumbering{arabic}
+\fancyfoot[R]{\scriptsize\ttfamily Page \thepage/\pageref*{LastPage}}
+\input{problem}
+\clearpage\input{literature}
+\clearpage\input{design}
+\clearpage\input{evaluation}
+\clearpage\addtocontents{toc}{\protect\newpage}\input{development}
+\clearpage\input{benchmark}
+\clearpage\input{conclusion}
+\clearpage\input{sources}
+\clearpage\appendix
+\input{audit}
+\clearpage\section{Official camera gallery}
+\label{gallery}
+\setlength{\parskip}{2pt}\input{data/gallery}
+\end{document}
+
+

@@ -157,6 +157,13 @@ compile_commands.json
 /report/**/*.synctex.gz
 /report/**/*.toc
 
+# Large generated report exports and source bundles kept locally.
+/output/pdf/A07_final_bundle.zip
+/report/A07/A07.pdf
+/report/A07/A07_source.zip
+/report/DualRangeGS/DualRangeGS.pdf
+/report/DualRangeGS/DualRangeGS_source.zip
+
 # Generated/shareable HTML preview of the planning markdown — kept locally only.
 planning/*.html
 

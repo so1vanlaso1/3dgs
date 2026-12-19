@@ -1,0 +1,29 @@
+\section{Conclusions and next phase}
+\subsection{What the evidence supports}
+A07 reduced the cost of fitting a Gaussian scene in the matched development experiment. More importantly for reconstruction quality, the fixed 21K recipe surpassed base FastGS on three official averages. Its strongest result is the consistency of SSIM and LPIPS gains over local FastGS. Those gains appear in all nine scenes, including four where PSNR went in the opposite direction.
+
+\matrixbox{Final assessment against the project requirements}{llY}{ID & Outcome & Evidence}{
+R1 & Met & All 246 decoded official targets matched both archives. The recorded split kept them outside fitting.\\
+R2 & Met & One schedule and one cutoff rule applied to every scene. Only Room chose the shorter depth.\\
+R3 & Missed & Nine primary cases and five repeats passed. Bicycle 44 failed both clipped SSIM checks.\\
+R4 & Measured & The matched speed factor was $1.89\times$. One of nine scenes reached the advisory $2\times$ target.\\
+R5 & Met & A07 exceeded both base FastGS averages on all three measures.\\
+R6 & Missed tiers & Resource figures were recorded. Each registered tier remained beyond the measured result.\\
+R7 & Met & The failed 4AD screen remains recorded separately from the official measurement.}
+
+The project supports a decision between operating points. When the objective is higher average reconstruction quality than base FastGS and a larger model is affordable, C3 provides a measured option. Where representation size dominates, the smaller base model remains attractive. The published Big configuration has the strongest quality means in this comparison.
+
+The result cannot establish a training speed advantage over FastGS. Hardware and timing boundaries differ. One official seed also leaves the variation of the final mean across initializations unknown. The failed development repeat shows why that uncertainty deserves explicit mention.
+
+\topic{A four-week plan for independent verification}
+The current experiment is closed. A useful next phase is to make the evidence easier to inspect and the result easier to reproduce. The proposed schedule starts in the first week after the project review. It uses the existing runs and keeps the official set closed to model selection.
+
+\matrixbox{Proposed verification work, responsibility and completion checks}{P{1.6cm}P{3.25cm}YY}{Period & Lead & Work & Acceptance evidence}{
+Week 1 & \AuthorName & Reconstruct the data inventory on a clean machine. Record scorer identity and source hashes. & A manifest accounts for nine scenes, 246 test views and the 27 example pairs.\\
+Week 2 & \AuthorName & Recompute paired differences from view records using a second implementation. & An independent table agrees at the reported precision or lists every discrepancy.\\
+Week 3 & \AuthorName & Prepare a viewer demonstration and compare the four scenes with mixed metric rankings. & A repeatable camera sequence and a table linking each example to its full scene.\\
+Week 4 & \AuthorName, with review proposed to \LecturerName & Review the claims, archive the material and rehearse the defense. & A portable source package, a timed presentation and a written list of remaining limitations.}
+
+\textbf{Contingency.} If a checkpoint is unavailable, the demonstration can use the recorded target and rendering pairs with their image identifiers. It must be labelled as recorded playback. If a score differs, preserve both readings and locate the first disagreement in the camera list, decoded target or reduction order.
+
+A future matched FastGS speed study would require a separate protocol with common hardware, image resolution, timing boundaries and interference controls. It is outside this closeout. The present result stands on its quality measurements and the paired A0 timing experiment.

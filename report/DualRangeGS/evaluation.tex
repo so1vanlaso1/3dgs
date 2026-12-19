@@ -1,0 +1,76 @@
+\section{Experimental methodology}\label{protocol}
+\subsection{Dataset and scene characteristics}
+The Mip-NeRF 360 dataset \cite{mip} combines five outdoor scenes with four interiors. Vegetation and spokes create narrow structures against distant backgrounds. Indoors, furniture near the camera can occupy much of a frame. We keep the same training schedule in both settings to test whether it can accommodate these different visibility patterns.
+
+\subsection{Training, validation and test partitions}
+The ordered cameras of each scene determine membership. Indices start at zero. Every eighth camera belongs to the official test set. For development, every eighth camera of the remaining ordered sequence becomes a validation camera. Only the rest enter fitting. The final measurement starts again and fits all non-test images.
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[font=\small,box/.style={draw=navy,fill=navy!5,rounded corners=2pt,align=center,minimum width=4.2cm,minimum height=1.18cm},edge/.style={->,thick,navy}]
+\node[box] (all) at (0,0) {Ordered photographs\\and camera poses};
+\node[box] (pool) at (5.3,0) {Non-test cameras\\in original order};
+\node[box] (test) at (10.6,0) {Official test\\246 targets};
+\node[box] (fit) at (0,-2.3) {Development fit\\reduced camera set};
+\node[box] (dev) at (5.3,-2.3) {Development scoring\\216 targets at seed 42};
+\node[box,draw=sea,fill=sea!6] (end) at (10.6,-2.3) {Fresh official fit\\all non-test cameras};
+\draw[edge] (all)--(pool);
+\draw[edge] (all.north)--++(0,.65)-| (test.north) node[pos=.25,above]{Every eighth image};
+\draw[edge] (pool.south)--++(0,-.48)-|(fit.north);
+\draw[edge] (pool)--(dev);
+\draw[edge,sea] (pool.south)--++(0,-.48)-|(end.north);
+\end{tikzpicture}
+\caption[Camera membership in development and official runs]{Arrows show image membership. Each fitting branch starts a distinct training experiment. Test photographs enter the scorer only.}
+\end{figure}
+
+The main development set covers Bicycle, Flowers, Garden, Stump and Treehill outdoors, plus Bonsai, Counter, Kitchen and Room indoors. Repeats at seeds 43, 44 and 45 revisit Bicycle and Garden. They add 129 view observations on the same camera lists. They do not add six independent scenes.
+
+The official split contains 246 cameras. Each target is identified by scene, camera name and a digest of the decoded reference pixels. Matching names alone would fail to detect a differently resized or processed image. The previous system and local FastGS tables match all 246 targets.
+
+\topic{Baseline configurations}
+The matched development baseline trains for 30,000 updates. We pair it with DRGS by scene, seed and GPU assignment. The previous system also has archived official predictions from a different fitting partition. Those predictions allow a quality comparison on the official cameras. Only the development pairs support a training speed ratio.
+
+Local FastGS provides a second set of target-matched predictions. Published FastGS and FastGS-Big provide rounded reference values \cite{fast}. Their hardware and timing conventions differ from the DRGS run.
+
+\subsection{Evaluation protocol}
+DRGS retains a native trainer reading, a trainer reading with the fitted cutoff and a PNG evaluation with clipping. For each reading, define the signed improvement vector
+\[
+ \mathbf u=(P_D-P_B,\ S_D-S_B,\ L_B-L_D),
+\]
+where $D$ denotes DRGS, $B$ the baseline, and $P$, $S$ and $L$ denote PSNR, SSIM and VGG LPIPS. The sign reversal in the final component makes every desirable change positive. A scene and seed pass only when all nine components across the three readings are strictly positive. Tables of raw differences retain the natural sign of LPIPS.
+
+The readings use the same underlying cameras. Agreement across them tests sensitivity to the scoring pipeline. It does not triple the sample size. The public-facing tables use Graphdeco PNG scores \cite{graph} unless identified as native.
+
+For a metric $q$, scene $s$ and camera $i$, the reported mean is
+\[
+ \bar q=\frac{1}{9}\sum_{s=1}^{9}\frac{1}{n_s}\sum_{i=1}^{n_s}q_{si}.
+\]
+Room has 39 official views and Stump has 16. With equal scene weights each accounts for one ninth of the result. An image-weighted average would give Room over twice the influence of Stump.
+
+\topic{Decision rules and sensitivity to individual cameras}
+A single average can hide a small but repeatable loss in one scene. The development rule therefore evaluates each combination of scene and random seed separately. For example, a run with higher PSNR and lower LPIPS still fails if structural similarity falls in one of the three readings. A positive mean over the other scenes cannot reverse that outcome.
+
+\matrixbox{Rules for interpreting the campaign outcomes}{P{3.4cm}Y}{Stage & Decision}{
+Robustness & Require nine primary passes and six repeat passes. Record the $2\times$ speed target separately.\\
+Correction trials & Require the same intervention to pass Bicycle 44 and Flowers 42 before further confirmation.\\
+Final benchmark & Score one fixed DRGS schedule after development stops. Preserve the failed selection decision regardless of test quality.}
+
+A leave-one-view-out check removes each camera in turn and recomputes the comparison. It measures how much a single image influences the decision. It cannot estimate how the method changes with different training seeds or a new benchmark.
+
+\topic{Implementation, hardware and compute budget}
+The paired time ratio uses sums over the same nine scenes,
+\[
+ S=\frac{\sum_s t_{\mathrm{base},s}}{\sum_s t_{\mathrm{DRGS},s}}.
+\]
+This gives the time factor for completing a collection of scenes serially. Averaging the nine separate ratios would assign a different weight to each denominator. The reported method time charges inherited training and fitting-only calibration. Evaluation, checkpoint input and output, and restaging the calibration cache are excluded.
+
+\textbf{Shared work.} A challenger that starts from a 15K checkpoint has already consumed 15K updates of useful computation. The endpoint time includes that prefix. The additional work spent exploring the challenger counts only the newly executed continuation. These two cost records serve different purposes.
+
+The robustness study produced 108 endpoints, 98 newly trained, with 598,000 additional updates. The subsequent screen cost 80,000 updates. Together these searches consumed 678,000 new updates. The final independent measurement used another $9\times21{,}000=189{,}000$. The reported five minutes per scene refers to applying a fixed method, excluding the search that produced it.
+
+\matrixbox{Hardware and the comparisons it supports}{P{3.65cm}P{3.8cm}Y}{Record & Environment & Interpretation}{
+Baseline and DRGS & Matched GPU assignment per pair & Compare development method times directly.\\
+DRGS final & Two RTX A6000 workers, one GPU per scene & Report local time, allocation and throughput.\\
+Historical local runs & GTX 1660 SUPER & Compare target-matched scores. Clock boundaries differ.\\
+Published FastGS & RTX 4090 \cite{fast} & Use rounded quality references. Timing remains descriptive.}
+
+Each official worker used 32 CPU threads and PyTorch 2.9.1 with CUDA 12.8. The workers processed different scenes independently. A single scene used one GPU. Differences of a few seconds among exploratory alternatives deserve caution because some recorded intervals included other running processes.

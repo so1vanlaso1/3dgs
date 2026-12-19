@@ -1,0 +1,29 @@
+{
+  "full_prefix_png_diagnostic": false,
+  "full_prefix_trainer_diagnostic": false,
+  "prefix_disagreements": [],
+  "strict_pass_both": [],
+  "counts": {
+    "full_prefix": {
+      "quality_pass": 0,
+      "speed_pass": 0,
+      "passed": 0
+    },
+    "growth15": {
+      "quality_pass": 0,
+      "speed_pass": 0,
+      "passed": 0
+    },
+    "short": {
+      "quality_pass": 0,
+      "speed_pass": 1,
+      "passed": 0
+    },
+    "detail": {
+      "quality_pass": 0,
+      "speed_pass": 2,
+      "passed": 0
+    }
+  },
+  "development_only": true
+}

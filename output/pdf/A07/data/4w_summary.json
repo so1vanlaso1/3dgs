@@ -1,0 +1,25 @@
+{
+  "stage": "4W",
+  "development_only": true,
+  "new_training_steps": 0,
+  "passes": 4,
+  "all_six_pass": false,
+  "misses": [
+    [
+      "bicycle",
+      44
+    ],
+    [
+      "garden",
+      44
+    ]
+  ],
+  "mean_change_vs_gain9": {
+    "vs_gain9_original_psnr": 0.0002737760887861597,
+    "vs_gain9_original_ssim": -0.00018710444155881588,
+    "vs_gain9_original_lpips_vgg": 0.00019659136366878582,
+    "vs_gain9_png_psnr": 0.0002756235747454314,
+    "vs_gain9_png_ssim": -0.00018551747864286965,
+    "vs_gain9_png_lpips_vgg": 0.00012249964548739865
+  }
+}

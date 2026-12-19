@@ -1,0 +1,26 @@
+% --- Same document labels ---
+\AtBeginDocument{\renewcommand*\contentsname{TABLE OF CONTENTS}}
+\AtBeginDocument{\renewcommand*\refname{References}}
+
+
+% --- Same header and footer alignment, fonts, and rules ---
+\setlength{\headheight}{40pt}
+\pagestyle{fancy}
+\fancyhead{}
+\fancyhead[L]{%
+ \begin{tabular}{rl}
+    \begin{picture}(25,15)(0,0)
+       \IfFileExists{\LogoFile}{\put(0,-8){\includegraphics[width=8mm,height=8mm]{\LogoFile}}}{}
+    \end{picture}&
+    \begin{tabular}{l}
+       \textbf{\ttfamily\UniversityLineTwo}\\
+       \textbf{\ttfamily\FacultyName}
+    \end{tabular}
+ \end{tabular}
+}
+\fancyhead[R]{\begin{tabular}{l}\tiny\bfseries\\\tiny\bfseries\end{tabular}}
+\fancyfoot{}
+\fancyfoot[L]{\scriptsize\ttfamily\CourseFooter}
+\fancyfoot[R]{\scriptsize\ttfamily Page {\thepage}/\pageref{LastPage}}
+\renewcommand{\headrulewidth}{0.3pt}
+\renewcommand{\footrulewidth}{0.3pt}

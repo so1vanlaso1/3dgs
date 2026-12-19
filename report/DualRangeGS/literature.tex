@@ -1,0 +1,129 @@
+\section{Theoretical background and related work}
+\subsection{Novel-view synthesis and NeRF}
+A photograph records one projection of the world. Given several photographs and their cameras, novel-view synthesis asks what a new camera would see. The camera pose gives its location and orientation. Its intrinsic parameters relate directions to pixel coordinates. A held-out photograph lets us check the prediction at a known pose.
+
+A neural radiance field (NeRF) represents a scene by a function of position and viewing direction \cite{nerf}. To synthesize a pixel, the renderer samples points along its ray and combines their predicted colors according to density and visibility. This construction explains why a model can learn a plausible view without an explicit surface mesh. It also places repeated function evaluations along millions of rays in the rendering path.
+
+Mip-NeRF 360 extends this line of work to unbounded scenes \cite{mip}. Its benchmark includes indoor views where near geometry fills much of the image and outdoor views where background structure extends far beyond the main object. DRGS uses the same nine scene identities so that any proposed rule has to work across both conditions.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{bicycle12.png}
+\caption[Outdoor view synthesis on Bicycle]{Reference and DRGS prediction for Bicycle, camera \_DSC8776.JPG. The model must represent the bicycle, foreground grass and more distant vegetation in the same view.}
+\end{figure}
+
+Kerbl and colleagues introduced 3D Gaussian Splatting as an explicit representation with a differentiable rasterizer \cite{gs}. A camera sees a collection of projected footprints. Their overlap determines which parts of the image can be changed by one parameter update. This coupling is central to DRGS. A controller can select a small patch, yet updating the Gaussians visible there also changes other patches and other camera views.
+
+
+\topic{Fundamentals of 3D Gaussian Splatting}
+Imagine covering the tabletop with small, translucent ellipsoids. A broad, flat ellipsoid can cover the middle efficiently. Near a corner, the same footprint could spill onto the floor in the photograph. Several narrower ellipsoids can follow the edge more closely. The renderer combines their contributions, so changing any one of them can alter the visible outline.
+
+A Gaussian centered at $\boldsymbol\mu$ gives a point $\mathbf x$ the spatial weight
+\[
+ G(\mathbf x)=\exp\!\left[-\tfrac12(\mathbf x-\boldsymbol\mu)^T
+ \Sigma_{3D}^{-1}(\mathbf x-\boldsymbol\mu)\right],\qquad
+ \Sigma_{3D}=Q\,\mathrm{diag}(s_1^2,s_2^2,s_3^2)\,Q^T .
+\]
+At the center the exponent is zero and the weight is one. Moving one scale length along any principal axis reduces it to about 0.61. The rotation $Q$ aligns those axes with the scene. Increasing one scale $s_i$ broadens the Gaussian in that direction. These smooth weights allow small changes in position or size to produce gradual changes in the rendered image \cite{gs}.
+
+\matrixbox{What the optimizer can change in a single Gaussian}{P{3.9cm}YY}{Parameter & Role & Example at the tabletop}{
+Center & Places the primitive in space & Move a blurred corner into alignment.\\
+Scales and rotation & Control extent and orientation & Follow the long edge with a narrow footprint.\\
+Opacity & Controls how much of the background shows through & Reduce a faint halo outside the edge.\\
+Color coefficients & Encode color as a function of viewing direction & Allow the polished top to brighten from one side.}
+
+The directional color uses spherical harmonics (SH), a set of functions defined on directions. A constant coefficient gives a base color. Higher orders add variation as the camera moves. This separation will let DRGS update directional appearance less often while continuing to adjust positions.
+
+\topic{Gaussian projection and rasterization}
+For camera rotation $R$ and translation $\mathbf t$, the center in camera coordinates is $(X,Y,Z)^T=R\boldsymbol\mu+\mathbf t$. With focal lengths $f_x,f_y$ and principal point $(c_x,c_y)$, perspective projection maps the center to $(f_xX/Z+c_x,f_yY/Z+c_y)$. Doubling depth halves the apparent width of a small front-facing patch.
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[font=\small]
+\draw[navy,thick] (0,0)--(7.5,1.4) (0,0)--(7.5,-1.4);
+\fill[navy] (0,0) circle(2pt) node[below=6pt]{Camera};
+\draw[sea,very thick] (3,-1.4)--(3,1.4) node[above]{Image plane};
+\draw[sea,line width=4pt] (3,-.56)--(3,.56);
+\draw[navy,thick,fill=navy!15,rotate around={-20:(7,0)}] (7,0) ellipse (.85 and 1.35);
+\node at (7,-1.8){3D Gaussian};
+\draw[->,thick] (8.35,0)--(9.6,0);
+\begin{scope}[shift={(11.5,0)}]
+\draw[step=.4,gray!40] (-1.6,-1.6) grid (1.6,1.6);
+\foreach \a in {1,.7,.4}{\draw[sea,fill=sea,fill opacity=.19,rotate=32] (0,0) ellipse ({1.48*\a} and {.65*\a});}
+\node at (0,-1.95){Pixel weights};
+\end{scope}
+\end{tikzpicture}
+\caption[From a spatial Gaussian to pixel weights]{Side view at left and image coordinates at right. The marked span on the image plane becomes an elliptical footprint in two dimensions. Inner contours receive larger weights.}
+\end{figure}
+
+Perspective division is nonlinear. Near the center, its Jacobian $J$ approximates how a small displacement in space moves the projected point. Rotating the covariance into camera coordinates and applying this local approximation gives \cite{gs}
+\[
+ J=\begin{bmatrix}f_x/Z&0&-f_xX/Z^2\\0&f_y/Z&-f_yY/Z^2\end{bmatrix},
+ \qquad \Sigma_{2D}=JR\Sigma_{3D}R^TJ^T .
+\]
+The two eigenvectors of $\Sigma_{2D}$ give the ellipse directions. The square roots of its eigenvalues give their scales. The same Gaussian therefore covers different pixels when the camera moves.
+
+At pixel $p$, let $\alpha_i$ be opacity times the projected weight and $c_i(\mathbf d)$ the color in direction $\mathbf d$. In depth order the accumulated color, omitting background, is
+\[
+ C(p)=\sum_i c_i(\mathbf d)\,\alpha_i(p)\prod_{j<i}\left(1-\alpha_j(p)\right).
+\]
+The product measures how much light from a deeper primitive can reach the pixel. Reducing the opacity of a foreground primitive changes the contribution of every primitive behind it. Consequently, a reset can disturb a region even if none of its centers moves.
+
+
+\topic{Optimization and adaptive density control}
+Suppose a near Gaussian has opacity weight 0.6 at one pixel. Only 0.4 of the ray remains for all deeper contributions. A second Gaussian with weight 0.5 contributes $0.4\times0.5=0.2$. If the first weight falls to 0.2, the second contribution doubles, even though its parameters stayed fixed. This is why an opacity change can disturb an otherwise accurate region.
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[font=\small,stage/.style={align=center,draw=navy,fill=navy!5,minimum width=4.1cm,minimum height=1.1cm}]
+\node[stage] (a) at (0,0){Initialize from\\sparse 3D points};
+\node[stage] (b) at (5.1,0){Choose a camera\\and project};
+\node[stage] (c) at (10.2,0){Blend footprints\\into an image};
+\node[stage] (d) at (10.2,-2){Compare with\\the photograph};
+\node[stage] (e) at (5.1,-2){Backpropagate\\pixel errors};
+\node[stage,draw=sea] (f) at (0,-2){Update parameters\\and adapt density};
+\foreach \x/\y in {a/b,b/c,c/d,d/e,e/f}{\draw[->,thick,navy] (\x)--(\y);}
+\draw[->,sea,thick] (f.north)--++(0,.45)-|(b.south);
+\end{tikzpicture}
+\caption[Training a Gaussian scene]{Initialization happens once. The return path selects another fitting camera using the updated scene. Population edits occur only on scheduled updates.}
+\end{figure}
+
+Backpropagation follows the rendering calculation in reverse. If $\theta$ is a scene parameter, a loss $L$ on predicted pixels $\widehat I_p$ gives
+\[
+ \frac{\partial L}{\partial\theta}=\sum_p
+ \frac{\partial L}{\partial\widehat I_p}
+ \frac{\partial\widehat I_p}{\partial\theta}.
+\]
+The first factor identifies an image correction. The second measures how strongly the parameter controls the pixel. Opposite corrections on two sides of a blurred edge can cancel in the sum. Moving one broad Gaussian may never sharpen both sides.
+
+Density control changes the available primitives. Cloning adds a nearby copy, splitting makes smaller descendants, and pruning removes weak contributors. An opacity reset reduces existing weights so visibility can be learned again. Each operation changes which parameters receive gradients on later views.
+
+\topic{Existing improvements with AbsGS and FastGS}
+\textbf{Densification.} A large primitive can cover many pixels with conflicting residuals. Signed positional gradients can cancel. AbsGS studies this cancellation and the role of absolute gradient information in recovering detail \cite{abs}. DRGS retains absolute-gradient growth early, when it can create useful capacity, and tests whether the same intervention remains useful late in training.
+
+\textbf{Resource control.} FastGS uses consistency across views to guide the allocation and removal of primitives \cite{fast}. Its base and Big configurations provide two distinct reference points. The smaller representation is particularly relevant under a storage constraint. The higher-capacity configuration tests how much of the quality gap remains when the reference also has a large population.
+
+Final population alone cannot determine training cost. A primitive created early participates in many more updates than one created near the end. Two models with the same count may also have different projected footprint sizes. DRGS therefore measures elapsed method time, population and rendering throughput separately.
+
+
+\subsection{Polygon meshes and depth fusion}
+A triangle mesh records which vertices share faces. The editor can follow those connections to select a patch of the tabletop. A Gaussian model contains no corresponding list of neighbors. Even the depth along a single ray can be ambiguous if several translucent layers contribute to its color.
+
+Depth fusion provides a way to combine these views. Each camera contributes a distance to the surface along the viewing direction. In a shared grid of small volume elements, or voxels, a positive value marks space in front of a measurement and a negative value marks space behind it. The change of sign locates a candidate surface. Chapter~\ref{mesh} tests what happens when the inferred surface is simplified and edited.
+
+A narrow table leg illustrates the limit. Two photographs can show the same dark line even when the estimated depths place the leg at different positions. Fusion may split or erase it. The image comparison and the mesh inspection must therefore answer separate questions.
+
+\topic{Evaluation metrics}
+Let $I$ and $\widehat I$ be the target and prediction on the unit RGB scale, with $N$ scalar channel values. The mean squared error $m$ and peak signal-to-noise ratio are
+\[
+ m=N^{-1}\sum_{j=1}^N(\widehat I_j-I_j)^2,\qquad
+ \operatorname{PSNR}=-10\log_{10}m.
+\]
+A gain of 0.2 dB corresponds to a multiplicative MSE ratio of approximately 0.955 for a single comparison. A mean of per-image decibels therefore describes a geometric relationship between errors. Pooling pixels before taking the logarithm would answer a different question.
+
+Wang and colleagues introduced SSIM to measure local luminance, contrast and structural agreement \cite{ssim}. A narrow edge shifted by a pixel can alter local covariance while changing very little of the global error. Zhang and colleagues showed that distances between learned features can help assess perceptual similarity \cite{lpips}. Here the evaluator uses VGG features. The training procedure also uses VGG, so a gain in LPIPS merits a check against the two other metrics.
+
+\matrixbox{How prior work informs the experimental design}{P{3.5cm}YY}{Research problem & Prior approach & DRGS test}{
+Scene representation & NeRF and Mip-NeRF 360 model radiance along rays \cite{nerf,mip}. & Evaluate unseen views of both bounded interiors and open scenes.\\
+Primitive growth & 3DGS and AbsGS adapt spatial capacity \cite{gs,abs}. & Switch late growth and opacity resets independently.\\
+Training efficiency & FastGS controls population through multi-view evidence \cite{fast}. & Measure quality beside population and local method time.\\
+Visual agreement & SSIM and LPIPS capture different aspects of image similarity \cite{ssim,lpips}. & Require improvement on all three development metrics.}
+
+These studies motivate three interventions worth separating experimentally. DRGS can change the representation, change the observations given to the optimizer, or change the loss used on the same observations.

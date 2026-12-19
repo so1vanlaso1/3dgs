@@ -1,0 +1,55 @@
+\section{Polygon mesh extraction and 3D object design}\label{mesh}
+\subsection{From a Gaussian scene to a polygon mesh}
+Return to the coffee table in Chapter 1. A designer wants to raise one corner while leaving the chairs and floor fixed. To make that selection, the editor needs a surface with explicit neighbors. A Gaussian describes how color and opacity contribute to a view. Its center can lie behind the visible surface, and adjacent centers have no shared edges. Connecting those centers directly would leave the choice of surface ambiguous. The project instead uses depth rendered from calibrated training views. Each view supplies a surface estimate along rays whose origin and direction are known.
+
+\textbf{Evidence boundary.} The following experiment used the earlier Room checkpoint \cite{roomedit}. It establishes the downstream procedure independently of the DRGS benchmark. The official Room photographs provide a common subject, but the two reconstructions have different training histories.
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[every node/.style={font=\small,align=center},stage/.style={draw=navy,rounded corners=2pt,fill=navy!5,minimum width=3.3cm,minimum height=1.15cm}]
+\node[stage] (a) at (0,0) {Room prototype\\Gaussian model};
+\node[stage] (b) at (4,0) {Calibrated\\depth views};
+\node[stage] (c) at (8,0) {Uniform grid\\depth fusion};
+\node[stage] (d) at (12,0) {Triangle mesh\\and local edit};
+\node[stage,draw=sea,fill=sea!6] (e) at (0,-1.9) {DRGS\\final model};
+\node[stage,draw=sea,fill=sea!6] (f) at (4,-1.9) {Held-out\\RGB views};
+\node[stage,draw=sea,fill=sea!6] (g) at (8,-1.9) {Image quality\\benchmark};
+\foreach \x/\y in {a/b,b/c,c/d,e/f,f/g}{\draw[->,thick] (\x)--(\y);}
+\draw[->,dashed,thick,sea] (e.north east)--(b.south west);
+\end{tikzpicture}
+\caption[Reconstruction and mesh evaluation paths]{Solid arrows show completed operations. The dashed arrow marks the proposed transfer of the depth procedure to Dual-Range Gaussian Splatting.}
+\end{figure}
+
+\subsection{Depth rendering and TSDF fusion} In a truncated signed distance field (TSDF), each voxel stores an estimate of its signed distance to the observed surface along the viewing direction. For a voxel at camera depth $z$ projecting to pixel $u$, the observation is proportional to $D(u)-z$, where $D$ is rendered depth. Truncation limits how far a measurement influences the estimate. Combining valid observations places the surface near the zero crossing. The resulting triangles can be imported into a mesh editor.
+
+The choice of volume followed a diagnostic test. The local scalable implementation returned an empty surface even for a plane at unit depth. The bounded uniform grid recovered the plane and produced a Room mesh. This check established that the extractor could recover a known input. It left the accuracy of predicted Room depth unresolved.
+
+\topic{Mesh cleanup and simplification}
+The raw Room surface contained many small disconnected pieces. Filtering removed a component only if it had fewer than eight triangles and area below one quarter of the squared voxel width. The conjunction protects small patches with appreciable area. Quadric simplification then targeted 65\% of the remaining faces. The final cleanup removed duplicate triangles, including pairs with reversed winding, before export.
+
+\matrixbox{Room prototype topology across cleanup stages \cite{roomedit}}{Yrrrr}{Stage & Vertices & Triangles & Components & Boundary edges}{
+Raw & 68,867 & 119,987 & 1,162 & 16,807\\
+Filtered & 67,705 & 119,454 & 821 & 15,674\\
+Cleaned and reloaded & 45,508 & 77,624 & 748 & 13,386}
+
+\begin{figure}[H]\centering
+\includegraphics[width=.96\linewidth]{room_cleanup.png}
+\caption[Room prototype before and after cleanup]{The same camera crops show the photograph, two surface renders and two depth maps. Each row uses a common depth range. The plant retains merged leaves and the footstool has incomplete supports \cite{roomedit}.}
+\end{figure}
+
+The mesh lost 35.3\% of its triangles. In the table crop, all 96,292 pixels retained the same hit or miss status. The plant crop lost 374 hits and gained 17. A ray can still hit the background after a leaf disappears, so these counts can understate visible damage. The remaining 13,386 boundary edges also rule out a closed surface.
+
+\topic{Editing the coffee table in Blender}
+The design task was to raise a small connected patch near the front-left corner of the tabletop while preserving the surrounding surface. This tests the practical difference between changing a rendered appearance and moving an editable part of an object.
+
+\begin{figure}[H]\centering
+\includegraphics[width=.98\linewidth]{tabletop_edit.jpg}
+\caption[Local tabletop edit after reopening in Blender]{The left image shows the cleaned prototype. The right image marks the raised patch in teal after reopening. The saved geometry provides the displacement check \cite{roomedit}.}
+\end{figure}
+
+In Blender 4.5.4 LTS, a height band and upward-facing normal test isolated the top surface. A connected selection around $(0.006,0.439)$ in the horizontal plane contained 14 vertices. A shape key raised the center by 0.040 scene units along the vertical axis. A cosine taper reduced the lift between radii 0.027 and 0.056, joining the raised area to its surroundings.
+
+A second Blender process opened the saved file and evaluated the modified mesh. All 14 selected vertices retained the intended displacement. No vertex outside the group moved. The mesh retained 77,624 triangles and the object transform stayed at identity. Moving the whole object would have failed this check.
+
+\subsection{Geometry limitations and DRGS integration} The surface supports a small, reversible change to a broad tabletop. The objects resting on it merge with the surface, which prevents treating them as separate design assets without further segmentation. The reconstruction also lacks a calibrated physical scale. A lift of 0.040 scene units cannot be specified in millimeters from these data.
+
+The next test should compare both the tabletop edit and the continuity of thin supports on a DRGS mesh. The photograph alone cannot establish either property.

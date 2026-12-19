@@ -1,0 +1,55 @@
+\section{Next-phase work plan}
+
+\subsection{Deliverables and responsibilities}
+
+The proposed eight-week phase addresses two remaining questions. First, does the allocation policy retain its size advantage on a scene outside the development set? Second, can an independently measured surface support an edit of a specified physical length? These experiments share a reporting procedure but require different references.
+
+\grid{Proposed responsibilities and review points.}{p{.31\linewidth}Y}{Participant & Responsibility}{\StudentName, student & Prepare input manifests, implement checks, conduct paired runs, collect reference measurements, execute edits and package the records.\\ \LecturerName, supervisor & Review the proposed comparison and tolerance definitions in Week 1 and review the outcomes and limitations in Week 8.}
+
+The schedule begins after approval. Equipment access and review dates remain to be confirmed. The minimum physical setup is a static scene with a broad target surface, a thin feature and independently measured distances in more than one direction. A survey or independently calibrated reference mesh would allow a fuller surface comparison.
+
+\lead{Deliverable one} is a paired training archive containing initialization hashes, camera order, event counts, checkpoints and matched image scores. \lead{Deliverable two} is a geometry record with reference uncertainty, alignment residuals, coverage and local errors. \lead{Deliverable three} is an editable file with a commanded distance, a reopened displacement and a decision against a tolerance fixed before testing.
+
+A useful outcome can include a failed dimensional check. Its value depends on locating the failure in alignment, extraction or editing rather than choosing a more favorable object after inspecting the result.
+
+\clearpage
+
+\subsection{Schedule and decision points}
+
+\lead{Week 1. Freeze the comparison.} The student selects a scene outside the development set and records the exact input and evaluation identities. The proposed protocol specifies the reference and candidate, seed list, update and time budgets, stopping rules and the region used for the edit. The review with the supervisor establishes the acceptable reference uncertainty and measurement tolerance.
+
+\lead{Weeks 2--3. Run the paired comparison.} The student starts with one complete pair. Both arms use the same inputs and evaluation arrays. A second configuration lowers the ceiling so that growth decisions can be examined when demand is high. Each event records eligibility, slots, admitted parents and removals. The analysis reports equal-update and equal-time scores separately.
+
+\grid{Outputs to inspect before acquiring the metric reference.}{p{.18\linewidth}YY}{When & Output & Decision}{Week 1 & Versioned split, reference procedure and tolerances. & Proceed only when the planned measurement can resolve the intended edit.\\ Week 2 & First matched pair and target audit. & Repair any input mismatch before spending the remaining training budget.\\ Week 3 & Capacity sweep and event records. & Interpret a ranking effect only where selection was constrained.}
+
+The existing sparse-view preparation path in Appendix~\ref{later} offers a starting point for the first comparison. A successful short run establishes software readiness. The next experiment must add a matched reference trained from the same fitting observations.
+
+\clearpage
+\subsubsection{Weeks 4--8: measurement and verification}
+
+\lead{Weeks 4--5. Establish scale and alignment.} The student records a reference independently of the fitted depth channel. Some landmarks determine the transformation into reference coordinates. Others remain unused until the transformation is fixed. Report the residuals on both groups and the uncertainty of the measuring instrument.
+
+\lead{Weeks 6--7. Measure the exported surfaces.} Both policies use the same crop, fitting cameras and integration settings. Measure coverage on the full reference domain and error on the common valid region. Report the broad tabletop and thin features separately. A distance map should identify any region where a low median conceals a large local departure.
+
+\lead{Week 8. Apply a dimensioned edit.} The student commands a displacement in physical units, saves the project and measures the evaluated surface after reopening. A second measurement checks an unchanged region. The proposed supervisor review considers the signed displacement error, reference uncertainty and failures alongside the image scores.
+
+\grid{Completion records for the second half of the phase.}{p{.17\linewidth}Y}{Deadline & Inspectable outcome}{Week 5 & Reference geometry, alignment transform, held-out landmark residuals and uncertainty estimate.\\ Week 7 & Paired surface errors, coverage denominators and maps of missing or rejected regions.\\ Week 8 & Reopened asset, measured change, unchanged-region check, public replay log and final assessment.}
+
+The weeks are relative to the project start. A failed reference check must remain visible in the final assessment even if the public rendering comparison succeeds.
+
+\clearpage
+
+\subsection{Risks, fallback procedures and completion}
+
+The highest risk is a reference system that cannot resolve the intended displacement. A precise-looking mesh does not fix that limitation. If the alignment residual exceeds the agreed tolerance, the student will preserve the calibration records, diagnose the transform and withhold the dimensional claim.
+
+\grid{Actions if a planned comparison cannot be completed.}{p{.24\linewidth}YY}{Risk & Response & Evidence retained}{Limited GPU time & Finish both arms of one pair before adding another scene. & Complete pair and an explicit list of unrun conditions.\\ Unstable alignment & Check units, camera conventions and reference landmarks. & Transform, residual map and failed checks.\\ Missing thin parts & Preserve the raw mesh and measure the missing region before repair. & Coverage and an annotated crop.\\ Edit error & Compare the evaluated mesh with the basis and the requested direction. & Separate decisions for persistence and physical accuracy.}
+
+For a commanded displacement $d$ along unit direction $n$, the future check will use the measured change between corresponding positions $x_0$ and $x_1$ in reference coordinates:
+
+\begin{equation}e_d=\left|(x_1-x_0)^\top n-d\right|.\end{equation}
+
+The tolerance for $e_d$ must be set from the design requirement and reference uncertainty before the edit is run. The current Room lift of 0.040 normalized units supplies no such tolerance.
+
+Completion means that the team can trace every reported distance to a reference, every image score to a fixed target and every saved change to an evaluated mesh. This would let the designer judge which operations the reconstructed object can support.
+
