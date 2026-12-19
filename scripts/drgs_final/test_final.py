@@ -114,8 +114,8 @@ class Final(unittest.TestCase):
                 run,
                 "capture",
                 side_effect=[
-                    run.RENDERER,
-                    "scripts/drgs_final/internal.py\nscripts/drgs_final/environment.py",
+                    run.OFFICIAL,
+                    "scripts/drgs_final/core.py\nscripts/drgs_final/environment.py",
                 ],
             ),
             self.assertRaisesRegex(ValueError, "unexpected changes"),
@@ -155,9 +155,9 @@ class Final(unittest.TestCase):
 
     def test_plan(self):
         jobs = scheduled()
-        self.assertEqual(len(jobs), 27)
+        self.assertEqual(len(jobs), 33)
         self.assertEqual(inventory.estimate(jobs)["new_updates"], 729000)
-        self.assertEqual({j["phase"] for j in jobs.values()}, {0, 1, 6, 7})
+        self.assertEqual({j["phase"] for j in jobs.values()}, {0, 1, 2, 6, 7})
         self.assertEqual({j["seed"] for j in jobs.values()}, {42})
         self.assertEqual(len({j["device"] for j in jobs.values()}), 2)
         old = {**jobs, "dev/room/45/DRGS": {}, "dev/bicycle/42/no_rms": {}}
@@ -210,7 +210,40 @@ class Final(unittest.TestCase):
                     (call.args[0]["method"], call.args[1])
                     for call in start.call_args_list
                 ],
-                [("FastGS", "score"), ("Graphdeco", "fit"), ("Graphdeco", "score")],
+                [
+                    ("DRGS", "mesh"),
+                    ("FastGS", "score"),
+                    ("Graphdeco", "fit"),
+                    ("Graphdeco", "score"),
+                    ("Graphdeco", "mesh"),
+                ],
+            )
+
+    def test_mesh_upgrade(self):
+        import core
+
+        with (
+            tempfile.TemporaryDirectory() as d,
+            patch.object(core, "OUT", Path(d)),
+            patch.object(run, "OUT", Path(d)),
+        ):
+            jobs = scheduled()
+            old = {k: j for k, j in jobs.items() if j["protocol"] == "official"}
+            self.assertEqual(len(old), 27)
+            self.assertEqual(core.official_jobs(old), jobs)
+            mesh = "mesh/room/42/DRGS"
+            parent = "closeout/room/42/DRGS"
+            old[parent] = {"task": parent}
+            old[mesh] = dict(jobs[mesh], deps=[parent])
+            write(directory(parent) / "fit/complete.json", {})
+            self.assertEqual(core.official_jobs(old)[mesh], old[mesh])
+            wall = directory(mesh) / "mesh/wall.json"
+            write(wall, {"seconds": 90})
+            meshes = {k: j for k, j in jobs.items() if j["protocol"] == "mesh"}
+            pending = set(meshes) - {mesh}
+            run.mesh_estimate(meshes, pending)
+            self.assertEqual(
+                load(Path(d) / "mesh_estimate.json")["serial_seconds"], 450
             )
 
     def test_stop_targets(self):
@@ -604,9 +637,12 @@ class Final(unittest.TestCase):
             self.assertFalse(load(out / "benchmark_summary.json")["complete"])
             self.assertTrue((out / "figures/06_training.pdf").is_file())
             write(out / "runs/dev/room/45/DRGS/fit/old.pt", "exclude")
+            write(out / "runs/mesh/room/42/DRGS/mesh/surface.ply", "mesh")
             run.package()
             with zipfile.ZipFile(out.parent / "fixture_review.zip") as z:
                 self.assertIn("SHA256SUMS", z.namelist())
+                self.assertIn("benchmark_mesh.csv", z.namelist())
+                self.assertIn("runs/mesh/room/42/DRGS/mesh/surface.ply", z.namelist())
                 self.assertNotIn("runs/dev/room/45/DRGS/fit/old.pt", z.namelist())
                 self.assertIn("runs/official/room/42/DRGS/fit/x.pt", z.namelist())
                 self.assertIsNone(z.testzip())

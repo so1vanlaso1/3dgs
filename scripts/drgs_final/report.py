@@ -78,6 +78,8 @@ def collect(reg, failures):
         if j["protocol"] == "mesh":
             ok = completed(j, "mesh", False)
             if ok:
+                base["parent_task"] = j["deps"][0]
+                base["mesh_wall_s"] = load(root / "mesh/wall.json")["seconds"]
                 for m in load(root / "mesh/mesh.json"):
                     meshes.append(dict(base, **m))
             status.append(dict(base, status="complete" if ok else "missing"))
@@ -432,7 +434,7 @@ def generate(reg, failures):
         need(len({v["cameras"] for v in g}) == 1, "mesh camera mismatch")
     history = inventory.history()
     summary = {
-        "scope": "Official seed 42, full DualRangeGS, base FastGS and Graphdeco 3DGS across nine scenes",
+        "scope": "Official seed 42, full DualRangeGS, base FastGS and Graphdeco 3DGS across nine scenes, plus DualRangeGS and Graphdeco meshes for Room, Kitchen and Bonsai",
         "history": history,
         "counts": dict(Counter(x["status"] for x in runs)),
         "failures": list(failures),
@@ -447,7 +449,7 @@ def generate(reg, failures):
             "verified": sum(x["edit_passed"] for x in meshes),
             "conditions": len(meshes),
         },
-        "complete": len(runs) == 27
+        "complete": len(runs) == 33
         and all(x["status"] == "complete" for x in runs)
         and not failures,
     }
@@ -543,6 +545,17 @@ def narrative(summary, pairs, meshes, stats, main):
                 )
                 + " See benchmark_timing.csv."
             )
+    lines += [
+        "",
+        "## Mesh extraction and Blender editing",
+        "",
+        "The common TSDF extraction uses fitting cameras. The matched and deployed clipping conditions can share a single extraction. The checks measure consistency and edit persistence. See benchmark_mesh.csv for the parent checkpoint, condition and whole-job time.",
+    ]
+    for (scene, method), group in groups(meshes, ("scene", "method")).items():
+        passed = sum(bool(m["edit_passed"]) for m in group)
+        lines.append(
+            f"- {scene}, {method} with {passed}/{len(group)} conditions passed edit verification. Total mesh time was {group[0]['mesh_wall_s']:.1f} seconds."
+        )
     lines += [
         "",
         "## Interpretation limits",

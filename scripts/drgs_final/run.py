@@ -32,6 +32,7 @@ from core import (
     key,
     load,
     need,
+    official_jobs,
     preserve,
     read,
     scheduled,
@@ -64,24 +65,19 @@ def cli():
             "tables",
         ),
     )
-    p.add_argument("--benchmark", choices=["B02", "B03", "B05"])
+    p.add_argument("--benchmark", choices=["B01", "B02", "B03", "B05"])
     p.add_argument("--scene", choices=SCENES)
     p.add_argument("--seed", type=int, choices=[42])
     p.add_argument("--method", choices=["DRGS", *EXT])
     return p.parse_args()
 
 
-def official_jobs(registered):
-    expected = scheduled()
-    for name, job in expected.items():
-        need(registered.get(name) == job, "registered job mismatch " + name)
-    return expected
-
-
 def select(jobs, args):
+    allowed = set(scheduled())
     chosen = {
         name: j
-        for name, j in official_jobs(jobs).items()
+        for name, j in jobs.items()
+        if name in allowed and (args.action != "evaluate" or j["protocol"] != "mesh")
         if (not args.benchmark or args.benchmark in j["benchmark"].split())
         and all(getattr(args, k) in (None, j[k]) for k in ("scene", "method", "seed"))
     }
@@ -106,6 +102,9 @@ SHARED = "ebc048fd335d5d6e138cc4ccabd4f04ffa47418e"
 
 
 RENDERER = "6455c247a216814be01c2cbe497975dd9fa181d4"
+
+
+OFFICIAL = "4dbe64d7edaf8a1667ce68fad7674b843a0b02bf"
 
 
 def upgrade_patch(name, before, after):
@@ -146,13 +145,13 @@ def upgrade_patch(name, before, after):
 
 def shared_upgrade(obj, revision):
     need(
-        obj["revision"] in (ORIGINAL, SHARED, RENDERER)
-        and capture("git", "rev-parse", "HEAD^") == RENDERER,
+        obj["revision"] in (ORIGINAL, SHARED, RENDERER, OFFICIAL)
+        and capture("git", "rev-parse", "HEAD^") == OFFICIAL,
         "checkout changed, use registered revision",
     )
-    paths = set(capture("git", "diff", "--name-only", RENDERER, revision).splitlines())
+    paths = set(capture("git", "diff", "--name-only", OFFICIAL, revision).splitlines())
     need(
-        "scripts/drgs_final/internal.py" in paths
+        "scripts/drgs_final/core.py" in paths
         and paths
         <= {
             "docs/EXPERIMENT_LOG.md",
@@ -178,9 +177,11 @@ def shared_upgrade(obj, revision):
     )
     if obj["revision"] == ORIGINAL:
         upgrade_patch("shared", ORIGINAL, SHARED)
-    if obj["revision"] != RENDERER:
+    if obj["revision"] in (ORIGINAL, SHARED):
         upgrade_patch("renderer", SHARED, RENDERER)
-    upgrade_patch("official42", RENDERER, revision)
+    if obj["revision"] != OFFICIAL:
+        upgrade_patch("official42", RENDERER, OFFICIAL)
+    upgrade_patch("mesh42", OFFICIAL, revision)
 
 
 def register(args):
@@ -306,7 +307,7 @@ def run_stage(job, mode, env):
 
 
 def runner(args, reg, subset, lanes, failures, blocked):
-    alljobs = reg["jobs"]
+    alljobs = {**reg.get("parents", {}), **reg["jobs"]}
 
     def done(t):
         j = alljobs[t]
@@ -321,6 +322,18 @@ def runner(args, reg, subset, lanes, failures, blocked):
         if done(t):
             return
         s, m = job["scene"], job["method"]
+        if job["protocol"] == "mesh":
+            need(
+                "mesh" not in blocked and s not in blocked,
+                "mesh setup or data unavailable",
+            )
+            parent = job["deps"][0]
+            if parent in alljobs:
+                need(completed(alljobs[parent], "fit"), "missing parent fit " + parent)
+            else:
+                raise ValueError("missing registered mesh parent " + parent)
+            run_stage(job, "mesh", env)
+            return
         need(s not in blocked, (s, "unavailable"))
         if args.action == "run" and not completed(job, "fit", False):
             need(m not in blocked, (m, "unavailable"))
@@ -420,13 +433,18 @@ def package():
         shutil.copyfile(console, OUT / "console.log")
     print("Packaging ZIP64", target, flush=True)
     allowed = set(scheduled())
+    if (OUT / "mesh_jobs.json").exists():
+        for mesh in load(OUT / "mesh_jobs.json").values():
+            allowed.update(mesh["deps"])
 
     def in_scope(path):
         parts = path.relative_to(OUT).parts
         if parts[0] == "runs":
             return "/".join(parts[1:5]) in allowed
         if parts[0] == "tables":
-            return parts[-1].startswith(("ch3_", "ch4_", "ch5_")) and parts[-1] not in (
+            return parts[-1].startswith(("ch3_", "ch4_", "ch5_", "ch7_")) and parts[
+                -1
+            ] not in (
                 "ch5_equal.tex",
                 "ch5_development.tex",
             )
@@ -434,7 +452,6 @@ def package():
             "pilot_3.json",
             "benchmark_ablation.csv",
             "benchmark_robustness.csv",
-            "benchmark_mesh.csv",
             "benchmark_seed_summary.csv",
         }
 
@@ -481,6 +498,32 @@ def package():
     )
 
 
+def mesh_estimate(meshes, pending):
+    times = {}
+    for name, job in meshes.items():
+        wall = directory(name) / "mesh/wall.json"
+        if name not in pending and wall.is_file():
+            times.setdefault(job["scene"], []).append(load(wall)["seconds"])
+    remaining = [j for n, j in meshes.items() if n in pending]
+    estimate = None
+    if not remaining:
+        estimate = 0
+    elif times:
+        average = mean(t for values in times.values() for t in values)
+        estimate = sum(mean(times.get(j["scene"], [average])) for j in remaining)
+    write(
+        OUT / "mesh_estimate.json",
+        {"prior_seconds": times, "pending": len(remaining), "serial_seconds": estimate},
+    )
+    print(
+        "Pending meshes",
+        len(remaining),
+        "estimated serial minutes from prior mesh jobs",
+        round(estimate / 60, 1) if estimate is not None else "unknown",
+        flush=True,
+    )
+
+
 def execute(args):
     import environment as setup
     from run_quality_4j import assign, quality
@@ -490,7 +533,12 @@ def execute(args):
     if args.action in ("inventory", "register"):
         return
     jobs = official_jobs(reg["jobs"])
-    reg = dict(reg, jobs=jobs, workload=inventory.estimate(jobs))
+    meshes = {n: j for n, j in jobs.items() if j["protocol"] == "mesh"}
+    parents = {
+        d: reg["jobs"][d] for j in meshes.values() for d in j["deps"] if d not in jobs
+    }
+    write(OUT / "mesh_jobs.json", meshes)
+    reg = dict(reg, jobs=jobs, parents=parents, workload=inventory.estimate(jobs))
     subset = select(jobs, args)
     if args.action == "run":
         print(
@@ -501,6 +549,13 @@ def execute(args):
             preserve(OUT / stale)
         pending = {}
         for name, j in subset.items():
+            if j["protocol"] == "mesh":
+                if completed(j, "mesh"):
+                    print("Reuse", name, flush=True)
+                else:
+                    pending[name] = j
+                    print("Extract mesh", name, flush=True)
+                continue
             fit = completed(j, "fit")
             score = completed(j, "score")
             need(fit or not score, "score without a sealed fit " + name)
@@ -511,12 +566,13 @@ def execute(args):
                 name,
                 flush=True,
             )
+        mesh_estimate(meshes, pending)
         write(
             OUT / "run_scope.json",
             {
                 "seed": 42,
                 "methods": ["DRGS", *EXT],
-                "protocol": "official",
+                "protocols": ["official", "mesh"],
                 "selected": list(subset),
                 "pending_at_start": list(pending),
             },
@@ -548,9 +604,18 @@ def execute(args):
                 quality.cpus(),
             )
         )
+        if any(j["protocol"] == "mesh" for j in subset.values()):
+            try:
+                setup.blender()
+            except (OSError, ValueError, subprocess.SubprocessError):
+                failures["mesh"] = traceback.format_exc()
+                print(failures["mesh"], flush=True)
+                blocked.add("mesh")
         for kind in EXT:
             if args.action == "evaluate" or not any(
-                j["method"] == kind and not completed(j, "fit", False)
+                j["protocol"] == "official"
+                and j["method"] == kind
+                and not completed(j, "fit", False)
                 for j in subset.values()
             ):
                 continue
@@ -600,7 +665,7 @@ def execute(args):
             if k in jobs or k in EXT or k.startswith("dataset/")
         }
     for t, j in jobs.items():
-        for mode in ("fit", "score"):
+        for mode in ("mesh",) if j["protocol"] == "mesh" else ("fit", "score"):
             try:
                 if not completed(j, mode) and args.action == "run" and t in subset:
                     failures.setdefault(t, "Missing " + mode)

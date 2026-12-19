@@ -3,7 +3,7 @@
 import sys
 import time
 
-from core import EXT, OUT, SCENES, directory, load, need, scheduled, write
+from core import EXT, OUT, SCENES, directory, load, need, official_jobs, write
 
 
 def smoke():
@@ -53,11 +53,9 @@ def main(mode, taskid):
     if mode == "smoke":
         return smoke()
     reg = load(OUT / "registration.json")
-    job = reg["jobs"][taskid]
-    need(
-        scheduled().get(taskid) == job and mode in ("fit", "score"),
-        "outside seed-42 official comparison",
-    )
+    job = official_jobs(reg["jobs"])[taskid]
+    modes = ("mesh",) if job["protocol"] == "mesh" else ("fit", "score")
+    need(mode in modes, "outside seed-42 comparison")
     root = directory(taskid)
     p = root / mode
     fit = root / "fit"

@@ -254,7 +254,41 @@ def scheduled(reuse=None):
                 "deps": [],
                 "device": PIN["jobs"][scene]["device"],
             }
+        if scene in MESH:
+            for method in ("DRGS", "Graphdeco"):
+                name = task("mesh", scene, 42, method)
+                jobs[name] = {
+                    "task": name,
+                    "phase": MESH.index(scene) if method == "DRGS" else 7,
+                    "benchmark": "B01",
+                    "protocol": "mesh",
+                    "scene": scene,
+                    "seed": 42,
+                    "method": method,
+                    "new_updates": 0,
+                    "source": None,
+                    "deps": [task("official", scene, 42, method)],
+                    "device": PIN["jobs"][scene]["device"],
+                }
     return dict(sorted(jobs.items(), key=lambda item: item[1]["phase"]))
+
+
+def official_jobs(registered):
+    """Extend older 27-job plans and retain the parent of a historical sealed mesh."""
+    expected = scheduled()
+    for name, job in expected.items():
+        if job["protocol"] == "mesh":
+            if name not in registered:
+                continue
+            archived = task("closeout", job["scene"], 42, "DRGS")
+            if job["method"] == "DRGS" and archived in registered:
+                old = dict(job, deps=[archived])
+                if registered[name] == old:
+                    if (directory(archived) / "fit/complete.json").exists():
+                        expected[name] = old
+                    continue
+        need(registered.get(name) == job, "registered job mismatch " + name)
+    return expected
 
 
 def sealed(p, stamp=None, full=True):
