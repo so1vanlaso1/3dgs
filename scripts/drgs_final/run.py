@@ -107,26 +107,75 @@ def locked(path):
         yield
 
 
-def register(args):
-    reg = OUT / "registration.json"
-    if reg.exists():
-        obj = load(reg)
+ORIGINAL = "673aa8fec2bc1049cbe5f218736d276890e85210"
+
+
+def shared_upgrade(obj, revision):
+    # Keep the original registration and all stage keys byte-for-byte intact.
+    need(
+        obj["revision"] == ORIGINAL
+        and capture("git", "rev-parse", "HEAD^") == ORIGINAL,
+        "checkout changed, use registered revision",
+    )
+    paths = set(capture("git", "diff", "--name-only", ORIGINAL, revision).splitlines())
+    need(
+        "scripts/drgs_final/run.py" in paths
+        and paths
+        <= {
+            "docs/EXPERIMENT_LOG.md",
+            *(
+                "scripts/drgs_final/" + n
+                for n in (
+                    "run.py",
+                    "report.py",
+                    "test_final.py",
+                    "README.md",
+                    "resume_shared.py",
+                )
+            ),
+        },
+        "unexpected changes in shared GPU upgrade",
+    )
+    need(
+        sha(OUT / "source.zip") == obj["source"]
+        and sha(HERE / "FINAL_BENCHMARK_PLAN.md") == obj["plan"]
+        and obj["recipe"] == PIN,
+        "original campaign evidence changed",
+    )
+    record = OUT / "shared_upgrade.json"
+    if record.exists():
+        old = load(record)
         need(
-            read(OUT / "registration.sha256").strip() == sha(reg),
-            "registration changed",
+            old["revision"] == revision and old["patch"] == sha(OUT / "shared.patch"),
+            "upgrade changed",
         )
-        need(
-            obj["revision"] == capture("git", "rev-parse", "HEAD"),
-            "checkout changed, use registered revision",
-        )
-        return obj
-    obj, reuse = inventory.discover()
-    jobs = scheduled(reuse)
-    work = inventory.estimate(jobs)
-    print("Actual detected plan", work, flush=True)
-    inventory.report_inventory(OUT, obj, work)
-    if args.action == "inventory":
         return
+    patch = OUT / "shared.patch"
+    subprocess.run(
+        [
+            "git",
+            "diff",
+            "--binary",
+            "--output=" + str(patch),
+            ORIGINAL,
+            revision,
+            "--",
+            "scripts",
+        ],
+        check=True,
+    )
+    write(
+        record,
+        {
+            "original": ORIGINAL,
+            "revision": revision,
+            "patch": sha(patch),
+            "unix": time.time(),
+        },
+    )
+
+
+def register(args):
     revision = capture("git", "rev-parse", "HEAD")
     need(
         not capture(
@@ -147,6 +196,23 @@ def register(args):
         == PIN["config"],
         "config drift",
     )
+    reg = OUT / "registration.json"
+    if reg.exists():
+        obj = load(reg)
+        need(
+            read(OUT / "registration.sha256").strip() == sha(reg),
+            "registration changed",
+        )
+        if obj["revision"] != revision:
+            shared_upgrade(obj, revision)
+        return obj
+    obj, reuse = inventory.discover()
+    jobs = scheduled(reuse)
+    work = inventory.estimate(jobs)
+    print("Actual detected plan", work, flush=True)
+    inventory.report_inventory(OUT, obj, work)
+    if args.action == "inventory":
+        return
     for f in sorted(HERE.iterdir()):
         if f.is_file():
             write(OUT / "source" / f.name, read(f))
@@ -202,21 +268,10 @@ def run_stage(job, mode, env):
     p.mkdir(parents=True)
     write(p / "job.json", job)
     print("Starting", mode, job["task"], flush=True)
-    if mode == "fit" and job["new_updates"]:
-        # Wait until the reserved physical GPU is idle. Never stop someone else's process.
-        for _ in range(61):
-            users = capture(
-                "nvidia-smi",
-                "-i",
-                "GPU-" + job["device"],
-                "--query-compute-apps=pid",
-                "--format=csv,noheader,nounits",
-            )
-            if not any(v.strip().isdigit() for v in users.splitlines()):
-                break
-            time.sleep(10)
-        else:
-            raise RuntimeError("GPU occupied for ten minutes, comparison blocked")
+    write(
+        p / "execution.json",
+        {"revision": capture("git", "rev-parse", "HEAD"), "gpu_policy": "shared"},
+    )
     start = time.monotonic()
     with (p / "worker.log").open("w") as log:
         result = subprocess.run(
@@ -291,6 +346,9 @@ def runner(args, reg, subset, lanes, failures, blocked):
                 continue
             try:
                 job_worker(t, env)
+                prior = directory(t) / "failure.txt"
+                if prior.exists() and done(t):
+                    preserve(prior)
                 if job["scene"] == "room" and job["method"] == "DRGS" and phase == 0:
                     pilot = load(
                         directory(t)
@@ -487,6 +545,10 @@ def execute(args):
         )
         if args.action == "preflight":
             return failures
+        print(
+            "Shared GPU mode. Other compute processes will be recorded without delaying training.",
+            flush=True,
+        )
         runner(args, reg, subset, lanes, failures, blocked)
     else:
         failures = (

@@ -66,6 +66,13 @@ def collect(reg, failures):
             configuration=key(j),
         )
         root = directory(t)
+        for mode in ("fit", "score", "mesh"):
+            stage = root / mode
+            if (stage / "complete.json").exists():
+                meta = stage / "execution.json"
+                base[mode + "_revision"] = (
+                    load(meta)["revision"] if meta.exists() else reg["revision"]
+                )
         if t in failures:
             status.append(dict(base, status="failed", reason=failures[t][-1000:]))
             continue
@@ -90,9 +97,19 @@ def collect(reg, failures):
         policy = (f.get("policy") or {}).get("seconds", 0.0)
         wall = sum(load(root / m / "wall.json")["seconds"] for m in ("fit", "score"))
         base.update(
+            peak_compute_processes=max(
+                (
+                    x["compute_processes"]
+                    for x in samples
+                    if x.get("compute_processes") is not None
+                ),
+                default=None,
+            ),
             source_revision=f.get(
                 "revision",
-                reg["revision"] if not historical else "pinned historical receipt",
+                base.get("fit_revision", reg["revision"])
+                if not historical
+                else "pinned historical receipt",
             ),
             history=historical,
             isolated=isolated and not historical,
@@ -566,7 +583,7 @@ def narrative(summary, pairs, meshes, stats, main):
         "## Interpretation limits",
         "The full framework combines inherited Gaussian rasterization, adaptive density control, fused optimization, perceptual features and TSDF. The isolated standard-range contrast tests alternating feature inputs only. Mixed components do not establish novelty. The no-feature fork starts before the first feature call. The paired SH contrast also changes its optimizer clock and rate multiplier. Fused Adam timing includes measured implementation overhead. Earlier opacity-reset and growth data in history/stage2_comparisons.csv are supporting history only. No late-density causal claim for final DRGS follows.",
         "",
-        "Trainers retain their own normalization, renderers, image processing, iteration semantics and sampling policies. Compare method time with end-to-end worker time. Combined external decode and transfer are nested in initialization. Missing component clocks are unknown. GPU telemetry is sampled. A single execution cannot establish a timing distribution. LPIPS is a learned proxy. Expected-depth and ray comparisons measure internal consistency. Inspect the fixed rays and failed edits manually for semantic correspondence. No independent physical geometry reference is available.",
+        "Trainers retain their own normalization, renderers, image processing, iteration semantics and sampling policies. Compare method time with end-to-end worker time. Combined external decode and transfer are nested in initialization. Missing component clocks are unknown. Shared GPU use is allowed. Sampled concurrent processes or unavailable telemetry exclude training speedups. Raw durations and FPS can reflect contention. A single execution cannot establish a timing distribution. LPIPS is a learned proxy. Expected-depth and ray comparisons measure internal consistency. Inspect the fixed rays and failed edits manually for semantic correspondence. No independent physical geometry reference is available.",
         "",
         "## Manuscript insertion",
         "Use ch3 tables for design, ch4 for protocol and hardware, ch5 for reconstruction and timing, ch6 for controlled changes and seed outcomes and ch7 for extraction and edits. Include unsuccessful examples and separate named controls from the sole proposed method. Figures use fixed first and middle cameras or explicitly labelled extrema. All underlying images are included.",

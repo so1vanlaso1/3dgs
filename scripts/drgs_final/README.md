@@ -8,6 +8,24 @@ cd ~/3dgs-a07 && git pull --ff-only origin audit && bash scripts/drgs_final/laun
 
 The console log is `~/3dgs-a07/results/drgs_final_console.log`. Wait for `RETURN THIS FILE` and the final status. Send `~/3dgs-a07/results/drgs_final_review.zip`. The adjacent `.zip.sha256` is a transfer checksum. This is private research material containing target images and full model weights. A partial ZIP is useful for diagnosing failures. A successful launch is distinct from scientific success. Negative comparisons and failed object edits stay in the report.
 
+## Shared GPU upgrade from 673aa8fe
+
+If the original launcher is still running, use this once from Bash before updating the checkout.
+
+```bash
+( set -eo pipefail
+  cd ~/3dgs-a07
+  git fetch origin audit
+  git show FETCH_HEAD:scripts/drgs_final/resume_shared.py | /home/calypso/miniconda3/bin/python -u -
+  git merge --ff-only FETCH_HEAD
+  bash scripts/drgs_final/launch.sh
+)
+```
+
+The helper waits for active workers to exit and only retires the old supervisor during a pending fit with no worker. It checks the user, checkout, launcher lock, command and Linux process handle. If the launcher has already exited it proceeds directly. Leave this terminal open until the new launcher prints its PID.
+
+Other GPU compute processes no longer delay training. Existing campaign locks still prevent duplicate launches. Sharing can affect available memory and elapsed time. See peak_compute_processes, isolated and timing_eligible for timing limitations. The original registration and source snapshot remain intact. On upgrade, shared.patch records the script changes and shared_upgrade.json records the revision. Newly completed stages include execution.json. Sealed stages are reused and incomplete attempts are preserved separately.
+
 ## Requirements and cost
 
 The launcher uses the same existing Calypso environment as the closeout, including the two assigned RTX A6000s, CUDA toolkit, C++ compiler, Python at /home/calypso/miniconda3/bin/python, Torch 2.9.1+cu128, pycolmap 4.2.1, gsplat training dependencies and fused SSIM. Keep `results/a07_quality/inputs`, `results/a07_4y/inputs` and the prior campaign folders in place. The runner never replaces prepared scenes. Access to GitHub, the upstream repositories and dependencies, Blender, PyPI and PyTorch weight servers may be necessary. The setup uses a system-site-packages virtual environment under .cache/drgs_final. It installs missing utilities and Open3D, checks Blender or downloads a checksum-pinned Linux build, builds external CUDA extensions in separate directories and checks network weights. The existing caller's conda installation stays unchanged. Each job owns one device. Both lanes can run after the initial checks.

@@ -44,6 +44,67 @@ import report
 
 
 class Final(unittest.TestCase):
+    def test_handoff_conditions(self):
+        import resume_shared as handoff
+
+        with (
+            tempfile.TemporaryDirectory() as d,
+            patch.object(handoff, "OUT", Path(d)),
+            patch.object(handoff, "matches", return_value=True),
+        ):
+            proc = Path(d) / "proc"
+            log = Path(d) / "runs/official/room/42/DRGS/fit/worker.log"
+            write(log.with_name("job.json"), {})
+            children = proc / "task/10/children"
+            write(children, "135 ")
+            self.assertFalse(handoff.waiting(proc))
+            write(children, "")
+            self.assertTrue(handoff.waiting(proc))
+            write(log, "")
+            self.assertFalse(handoff.waiting(proc))
+
+    def test_shared_fit(self):
+        import core
+
+        with (
+            tempfile.TemporaryDirectory() as d,
+            patch.object(core, "OUT", Path(d)),
+            patch.object(run, "OUT", Path(d)),
+        ):
+            job = scheduled({})["official/room/42/DRGS"]
+            fit = directory(job["task"]) / "fit"
+            write(Path(d) / "registration.json", {})
+            write(fit / "job.json", job)
+
+            def launch(*args, **kwargs):
+                write(fit / "fit.json", {})
+                return SimpleNamespace(returncode=0)
+
+            with (
+                patch.object(run, "capture", return_value="new") as git,
+                patch.object(run.subprocess, "run", side_effect=launch) as spawn,
+            ):
+                run.run_stage(job, "fit", {})
+                run.run_stage(job, "fit", {})
+                git.assert_called_once_with("git", "rev-parse", "HEAD")
+                spawn.assert_called_once()
+            self.assertTrue(run.completed(job, "fit"))
+            self.assertEqual(load(fit / "execution.json")["gpu_policy"], "shared")
+
+    def test_upgrade_guard(self):
+        with (
+            patch.object(
+                run,
+                "capture",
+                side_effect=[
+                    run.ORIGINAL,
+                    "scripts/drgs_final/run.py\nscripts/drgs_final/internal.py",
+                ],
+            ),
+            self.assertRaisesRegex(ValueError, "unexpected changes"),
+        ):
+            run.shared_upgrade({"revision": run.ORIGINAL}, "new")
+
     def test_split(self):
         names = list(range(33))
         self.assertEqual(split(names, "dev")["development"], [1, 10, 19, 28])
@@ -417,7 +478,15 @@ class Final(unittest.TestCase):
                         },
                     )
                     write(fit / "x.pt", "fixture")
-                    write(fit / "monitor.json", {"telemetry": []})
+                    write(
+                        fit / "monitor.json",
+                        {
+                            "telemetry": [
+                                {"compute_processes": 2, "worker_pid_visible": True}
+                            ]
+                        },
+                    )
+                    write(fit / "execution.json", {"revision": "updated"})
                     v = [
                         {
                             "view": str(i),
@@ -450,6 +519,10 @@ class Final(unittest.TestCase):
 
             Image.new("RGB", (2, 1)).save(out / "sample.png")
             report.generate(reg, {})
+            for record in rows(out / "benchmark_per_scene.csv"):
+                self.assertEqual(record["fit_revision"], "updated")
+                self.assertEqual(record["isolated"], "False")
+                self.assertEqual(record["peak_compute_processes"], "2")
             self.assertEqual(
                 float(rows(out / "benchmark_aggregate.csv")[0]["psnr"]), 25
             )
