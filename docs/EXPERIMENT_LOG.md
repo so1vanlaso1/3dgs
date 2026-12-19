@@ -7285,3 +7285,6 @@ All five exceed [GitHub's 100 MiB per-file limit](https://docs.github.com/en/rep
 ### Push repair
 
 Confirmed GitHub still pointed to `ef374428`. Replaced unpublished commits `909c60af` and `40afe9ed` with one commit carrying their remaining changes and this audit. Added exact ignore rules for the five oversized exports listed above and removed their Git index entries. Verified that all five local copies retained their SHA-256 hashes. The report source, figures, and other exports remain tracked. Publication uses a normal fast-forward push to `origin/audit`.
+
+
+GitHub accepted the fast-forward from `ef374428` to `2e2c0f00`. Verified the GitHub branch tip and confirmed that none of the five excluded blobs is reachable from the published history. The largest outgoing blob was 56.78 MiB. GitHub issued warnings for two retained exports in the 50–100 MiB range and accepted the push.
