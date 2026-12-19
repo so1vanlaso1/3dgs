@@ -1,0 +1,16 @@
+{
+  "development_only": true,
+  "historical_a0": true,
+  "historical_prefix_charged": true,
+  "speed_pass_both": [
+    "q0",
+    "q1",
+    "q2",
+    "q3",
+    "q4",
+    "q5",
+    "q6"
+  ],
+  "quality_pass_both": [],
+  "strict_pass_both": []
+}

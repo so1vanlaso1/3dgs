@@ -1,0 +1,11 @@
+flowchart TD
+    A["Count eligible parents E"] --> B{"Any growth slots?"}
+    B -->|No| F["Apply common pruning"]
+    B -->|Yes| C{"Does E exceed free slots?"}
+    C -->|No| D["Split every eligible parent"]
+    C -->|Yes| G["Rank and split the top candidates"]
+    D --> F
+    G --> F
+    classDef focal fill:#faeee9,stroke:#bf4520,color:#2d3142
+    classDef default fill:#f5f5f5,stroke:#4f5d75,color:#2d3142
+    class C focal

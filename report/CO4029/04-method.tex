@@ -1,0 +1,195 @@
+\section{Alternative solutions and selected method}
+
+\subsection{Choosing what to change}
+
+The first design decision is where to intervene. One could simplify an exported mesh, compress the final checkpoint or change the number of primitives created during fitting. Each reduces a different cost. Simplifying triangles after export leaves the training workload unchanged. Compressing a checkpoint reduces stored bytes but may require expansion before rendering. Controlling growth can change both the fitted representation and the time spent optimizing it.
+
+\grid{Alternatives at the training stage.}{p{.23\linewidth}YY}{Policy & Reason to consider it & Reason to retain or reject it}{B00 & Established duplication and stochastic splitting in the same renderer. & Retain as a reference. There is no explicit maximum count.\\ A04 & A scheduled ceiling bounds growth while keeping signed gradients. & Retain for development comparisons. Cancellation can still affect eligibility.\\ A05-Abs & Absolute gradients recover conflicting requests. A schedule limits additions. & Select for paired testing. Separate the effects of threshold, capacity and score.\\ Lower threshold & Allows more detail to compete for capacity. & Prefer if the extra count is affordable and image quality takes priority.}
+
+The selected route changes the training strategy and keeps the renderer fixed. A common extractor then allows the surface consequences to be measured. This design does not optimize mesh quality directly. It asks what surface a user gets from a model chosen for compact image synthesis.
+
+\clearpage
+\subsubsection{What the development comparisons established}
+
+The first budgeted strategy, A04, used signed gradients. In three-seed comparisons with B00 across the four indoor scenes, its mean count reductions ranged from 24.25\% to 35.27\%. Mean PSNR improved on each scene, although the paired intervals for Kitchen and Bonsai included zero. The next experiment asked whether changing eligibility could improve on A04.
+
+\plate{.97}{ablation.png}{Absolute versus signed gradients during development}{A05-Abs compared with A04 on three scenes and two seeds. The vertical line marks the development criterion of a 0.05 dB improvement.}
+
+The decision rule required at least 0.05 dB of additional PSNR, at most 0.001 loss in SSIM and at most 0.001 increase in LPIPS. Five of the six pairs passed. Counter at seed 43 gained 0.04191 dB. This was a positive difference but a failure under the specified rule.
+
+The comparison justified examining the absolute-gradient configuration further. It did not establish a universal advantage or isolate the cause of every gain. In particular, changing the statistic and its threshold together alters which parents may grow. The controlled Room study in Section~\ref{operating} separates those factors.
+
+The reference for the main experiment remains B00. Using A04 in place of B00 would answer a narrower question about the last change in development.
+
+\clearpage
+
+\subsection{Reference growth and candidate eligibility}
+
+B00 uses the gsplat default strategy under the project's refinement schedule. It accumulates the norm of the signed projected-mean gradient, averaged across projected observations. Above $2\times10^{-4}$, a small primitive with maximum scale at most $0.01s_{\rm scene}$ is duplicated. A larger primitive is replaced by two stochastically offset children. The sampled offsets follow the parent's rotated axes and the scales shrink by a factor of 1.6.
+
+For A05-Abs, let $a_{iv}$ denote the absolute projected gradient vector for Gaussian $i$ in observation $v$. Let $V_i$ count projections in the current window. At image dimensions $W_v,H_v$, the eligibility statistic is
+
+\begin{equation}g_i=\frac{\sum_{v:\,i\,{\rm projected}}\|\mathrm{diag}(W_v/2,H_v/2)a_{iv}\|_2}{\max(V_i,1)}.\end{equation}
+
+The gradient is measured after accounting for the image coordinate scale. At the selected setting, activated opacity $o_i$ and $g_i$ define the pool
+
+\begin{equation}\mathcal E=\{i\mid g_i>8\times10^{-4},\quad o_i\geq0.005\}.\end{equation}
+
+No screen-radius branch or below-threshold fallback adds candidates. This matters for interpreting an underfilled ceiling. Once the pool is exhausted, the strategy leaves remaining capacity unused.
+
+B00 can duplicate a small primitive, whereas A05-Abs splits every admitted parent using the same geometric rule. Thus the primary comparison changes more than the gradient. The reported effect belongs to the complete policies.
+
+\clearpage
+\subsubsection{Attributing image evidence to parents}
+
+An image residual alone does not identify which primitive should receive another degree of freedom. A bright background can occupy the same pixel as a nearly opaque foreground. Attributing the full error to both would overstate the contribution of the hidden layer.
+
+Starting at loop index 500, the observer samples the current fitting image every ten iterations before the refinement stop. It reuses the current forward pass. A CUDA pass identifies up to four contributors per pixel by compositing weight. Packed identifiers are mapped back to the global primitive array. Invalid entries and masked pixels are excluded.
+
+For a fitting pixel $p$ in image $v$, define the mean absolute color residual $e$ and a four-neighbor edge magnitude $\ell$ on intensity $J$:
+
+\begin{align}e_{vp}&=\tfrac13\sum_{c=1}^3|C_{vpc}-I_{vpc}|,\\ \ell_{vp}&=\left|\sum_{q\in\mathcal N_4(p)}J_{vq}-4J_{vp}\right|.\end{align}
+
+Each listed contributor receives $w_{ivp}e_{vp}$ units of error and $w_{ivp}\ell_{vp}$ units of edge evidence. For a weight of 0.30, a residual of 0.20 and an edge magnitude of 0.40, these increments are 0.06 and 0.12 respectively.
+
+The sums $E_i$ and $B_i$ accumulate over scored pixels. The counter $m_i$ increments once for each scored observation in which the primitive contributes, including repeated cameras. Dividing by $\max(m_i,1)$ keeps the effect of footprint area. A primitive covering many erroneous pixels can therefore receive more evidence than one covering only a few.
+
+\clearpage
+\subsubsection{Placing the children}
+
+The selected split uses the longest rotated axis of the parent \cite{ref7}. Let $k$ index the largest scale and let $v_k$ be its unit direction in world coordinates. With offset parameter $d=0.45$, the two new centers and scales are
+
+\begin{align}\mu_\pm&=\mu_i\pm 3d\,s_kv_k,\\s'_k&=(1-d)s_k,\qquad s'_j=s_j\sqrt{1-d^2}\quad (j\ne k).\end{align}
+
+\plate{1}{long_axis.png}{Long-axis placement of two child Gaussians}{The original parent is replaced by two narrower children. Their outer three-standard-deviation endpoints along the major axis match the original extent.}
+
+Each center moves $1.35s_k$ and each child's axial half-width at three standard deviations is $1.65s_k$. Their outer endpoints lie at $3s_k$ from the original center. The intervals overlap by $0.60s_k$. Matching these endpoints does not preserve the rendered color, since opacity and transmittance change throughout the footprint.
+
+Each child inherits the orientation and spherical harmonic coefficients. Its activated opacity starts at $0.6o_i$. The implementation stores scales in log space and opacity as a logit. Surviving optimizer rows retain their Adam moments. Child moments start at zero and the tensor-level step counter persists.
+
+The operator removes one row and inserts two. This fixed net cost is what makes a simple count-based allocation rule possible.
+
+\clearpage
+
+\subsection{Scheduling growth and deciding admission}
+
+The policy schedules a maximum count at each refinement event. Let $N_0$ be the initial count and $C$ the final ceiling. For event $k=1,\ldots,K$, set $u=k/K$. The target rises rapidly at first, then approaches the final limit more slowly.
+
+\begin{equation}C_k=\min\{C,\lfloor N_0+(C-N_0)(2u-u^2)\rfloor\}.\end{equation}
+
+With $N_k$ live Gaussians before growth, the available slots $b_k$ and accepted additions $a_k$ are
+
+\begin{equation}b_k=\max(0,C_k-N_k),\qquad a_k=\min(b_k,|\mathcal E_k|).\end{equation}
+
+\plate{.98}{growth.png}{Scheduled and live Gaussian counts in Room}{The live count falls below the scheduled maximum. Removals occur after admission and can widen the gap.}
+
+At the first Room event, $N_0=112{,}627$ and $C_1=134{,}180$. The difference leaves 21,553 slots for 12,642 eligible parents. Every parent fits. Pruning removes 1,897 Gaussians, leaving $112{,}627+12{,}642-1{,}897=123{,}372$.
+
+At the last event the live count before growth is 450,828. The policy admits 1,958 and removes 301. The final 452,485 follows directly from these records. Filling the remaining capacity would require growth below the chosen threshold.
+
+\clearpage
+\subsubsection{When ranking changes the outcome}
+
+\label{ranking}
+
+The ranking channels have different numerical scales. For each channel $x$, zero negative or nonfinite values and divide by its positive median among eligible parents, with a denominator floor of $10^{-12}$. Clip the result at 20. If there are no positive entries, return zero. Denote this transformation by $\mathcal N$.
+
+With $\bar E_i=E_i/\max(m_i,1)$, $\bar B_i=B_i/\max(m_i,1)$ and $\eta_i=\sqrt{\min(1,m_i/3)}$, the score is
+
+\begin{equation}S_i=\mathcal N(g)_i+\eta_i\mathcal N(\bar E)_i+0.25\eta_i\mathcal N(\bar B)_i.\end{equation}
+
+\begin{minipage}[c]{.44\linewidth}
+\centering\includegraphics[height=.436\textheight]{figures/allocation.png}
+\end{minipage}\hfill
+\begin{minipage}[c]{.51\linewidth}
+One observation gives the two image terms approximately 58\% of their normalized weight. Three observations give full weight. If demand exceeds the slots, the highest $a_k$ scores win.
+
+An eligible parent that misses the cut can qualify again from fresh observations. It carries no reservation into the next event. Conversely, an empty pool leaves the available capacity unused.
+\end{minipage}
+\captionof{figure}[Admission when capacity is limited]{Only the lower right branch uses score order to select a subset of eligible parents. All routes reach the same pruning step.}
+
+\clearpage
+
+\subsection{Selecting the operating point}
+
+\label{operating}
+
+The controlled Room study crosses two gradient statistics with two thresholds. This study uses its own replay. Its 30.757 dB result and the primary 30.737 dB observation represent separate executions.
+
+\grid{Room eligibility experiment with the same budgeted split operator.}{Yrrr}{Gradient & Threshold & PSNR (dB) & Gaussians}{Signed & 0.0002 & 30.597 & 603,070\\ Signed & 0.0008 & 29.668 & 143,086\\ Absolute & 0.0002 & 31.084 & 699,645\\ Absolute & 0.0008 & 30.757 & 452,409}
+
+At 0.0008, using the absolute statistic admits enough additional growth to raise PSNR by 1.089 dB relative to the signed setting. At 0.0002 the absolute statistic nearly exhausts the ceiling. Both results show why the threshold must be interpreted in the units of the selected statistic.
+
+\plate{.82}{room_cap_tradeoff.pdf}{Room alternatives in count and image quality}{The lower threshold gives the highest PSNR among these runs. The selected configuration uses substantially fewer Gaussians.}
+
+Moving from the selected setting to the lower threshold buys 0.327 dB for 247,236 additional primitives. A deployment with room for about 700,000 primitives may reasonably take that option. The project favors the smaller setting because reducing representation size is an explicit objective.
+
+\clearpage
+\subsubsection{A tighter ceiling as an alternative}
+
+A strict limit of 400,000 changes the recommendation. The selected threshold can still be used, but the ceiling must bind often enough to force genuine competition among parents.
+
+\records{Room replay with different final ceilings.}{llrrrr}{Policy & Ceiling & Count & PSNR (dB) & SSIM & LPIPS}{room_cap_rows}
+
+The tighter setting saves a further 52,590 primitives compared with the 700,000 replay at a mean cost of 0.051 dB. Increasing the maximum to one million changes the realized count very little. A larger allowance cannot by itself create more eligible parents.
+
+\records{Ranking controls at the 400,000 ceiling.}{lrrrrr}{Scoring rule & Binding events & PSNR (dB) & SSIM & LPIPS & Count}{room_ranking_rows}
+
+Removing the residual term reduces PSNR by 0.018 dB. Removing the edge term increases it by 0.033 dB but slightly worsens SSIM and LPIPS. The results provide no consistent basis for declaring either reduced score superior. The full policy remains the reference configuration for the paired study.
+
+These comparisons also delimit the causal claim. When all eligible parents fit, an ordering of the entire set cannot explain why fewer parents qualified. The tighter experiment is where the ranking decision can be examined directly.
+
+\clearpage
+
+\subsection{From rendered depths to a common volume}
+
+A sensor-only reconstruction would be useful for a local survey, yet it would leave the four public scenes without a comparable route. A surface-aware retraining method would introduce new losses or a different primitive model. The selected procedure instead renders depth from the two existing checkpoints.
+
+\plate{1}{pipeline.png}{Data paths for training, extraction and evaluation}{Public images and local RGB-D records enter through different preparation paths. Rendered fitting-view depth supplies the volume. Reserved sensor observations provide a separate evaluation signal.}
+
+The extractor reads the camera model used by the trainer. It selects at most 64 evenly spaced fitting cameras in loader order. Both arms use the same identities. The output resolution is $\lfloor W/4\rfloor$ by $\lfloor H/4\rfloor$. Intrinsics are scaled by the realized horizontal and vertical ratios.
+
+A sample is retained only for finite positive depth and accumulated opacity greater than 0.7. Optional masks can remove additional pixels. Integration ignores measurements beyond eight times the loader scene scale. Reserved evaluation images and raw sensor depths never enter this fusion step.
+
+The mask suppresses low-confidence background samples but can also erase a thin support. Reducing resolution further mixes foreground and background near depth discontinuities. Both choices are held fixed across the pair so that the subsequent surface comparison has a common interpretation.
+
+\clearpage
+\subsubsection{Grid spacing and surface extraction}
+
+The extractor computes the first and 99th percentiles of the initializer coordinates on each axis. The midpoint defines the center of a cube. Its side $L$ is 1.2 times the largest percentile span. Both members of a pair therefore receive the same volume bounds.
+
+\begin{equation}R=\min\!\left(192,\left\lceil\frac{L}{0.01s_{\rm scene}}\right\rceil\right),\quad \Delta=\frac{L}{R},\quad \tau=4\Delta.\end{equation}
+
+For a voxel projected to a camera, the difference between the observed depth and the voxel depth determines the local signed distance. The TSDF stores a truncated, normalized version of that difference and combines valid observations by weight \cite{ref9}. A change of sign between adjacent samples locates a surface for triangle extraction \cite{ref14}.
+
+\grid{Consequences of bounding the integration volume.}{p{.25\linewidth}Y}{Parameter & Consequence}{Crop & Background outside the cube is unrecoverable in the exported surface.\\ Resolution & A dense volume needs storage proportional to $R^3$. Doubling resolution multiplies the voxel count by eight.\\ Truncation & A wide band combines evidence over a larger neighborhood and can merge nearby surfaces.}
+
+Open3D's uniform volume integrates RGB8 color with the inverse camera-to-world transform. A known-plane check supported this backend after an earlier scalable implementation returned an empty surface on the same host. The export includes colored PLY geometry and an OBJ for inspection.
+
+The museum sensitivity experiment changes resolution while fixing the absolute truncation length. That isolates grid sampling from a simultaneous change in the fusion band.
+
+\clearpage
+
+\subsection{From triangles to a controlled edit}
+
+An editing comparison needs a target that can be located on two meshes with different vertex numbering. The raw test uses a corresponding camera ray. Its first intersection determines a seed. A connected neighborhood around that seed receives a displacement toward the camera, scaled to the voxel spacing.
+
+\grid{Two editing procedures and the questions they answer.}{p{.21\linewidth}YY}{Property & Matched raw test & Room demonstration}{Input & Each of the ten raw exports. & One cleaned candidate mesh.\\ Selection & A neighborhood around a corresponding ray hit. & A tabletop region near a fixed scene seed.\\ Movement & Toward the camera using a voxel-scaled displacement. & Upward lift with a cosine falloff.\\ Verification & Evaluate the saved patch after reopening. & Check direction, peak movement and selected region.}
+
+The raw test avoids hand repairing one member of a pair. It also limits the conclusion. A first hit can move from the intended object to a nearby surface if a gap opens in the mesh. Persistence of a change therefore does not guarantee semantic equivalence of every selection.
+
+For the demonstration, the tabletop is located using height and an upward-facing normal. A connected patch receives a Blender shape key at value one. This preserves the original coordinates as a basis and lets a second process evaluate the edited state. The saved file can be inspected independently of the training program.
+
+\clearpage
+\subsubsection{Cleanup without concealing defects}
+
+A clean display asset and a fair reconstruction comparison serve different purposes. The raw surface records what the extractor produced. The cleaned copy is a practical test of whether the surface tolerates simplification before editing. Both must remain available.
+
+The cleanup pass removes degenerate faces and duplicates, including reversed duplicates. It discards a component only when it has fewer than eight faces and its area is less than one quarter of the squared voxel spacing. Requiring both conditions reduces the risk of deleting a large, sparsely triangulated object.
+
+After unused vertices are compacted, quadric decimation targets approximately 65\% of the retained faces. A boundary penalty of eight makes an edge collapse at an opening more expensive. A final pass removes new degeneracies and recomputes normals. This sequence can preserve an outline without closing an existing hole.
+
+\grid{Checks that distinguish simplification from recovery.}{YY}{Check & What a change would imply}{Compare hit masks at fixed cameras & A lost silhouette identifies a region removed by cleanup.\\ Compare raw and cleaned depth & A changed first intersection can reveal displacement inside an unchanged outline.\\ Compare saved and evaluated vertices & A visible change must survive application restart and evaluation.}
+
+The workflow keeps the raw extraction, cleaned mesh and edited project as distinct artifacts. Chapter 6 returns to the same camera crops and reports where the silhouette changes. The next chapter defines the records needed to connect each observation to its originating run.
+

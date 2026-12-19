@@ -1,0 +1,296 @@
+{
+  "development_only": true,
+  "fresh_a0": false,
+  "seeds": [
+    43,
+    44,
+    45
+  ],
+  "primary": "gain9",
+  "pairs_per_arm": 6,
+  "strict_all_pairs": [
+    "gain9",
+    "spread6",
+    "spread8",
+    "early9"
+  ],
+  "strict_and_png_all_pairs": [
+    "gain9",
+    "spread6",
+    "spread8",
+    "early9"
+  ],
+  "counts": {
+    "repeat": {
+      "speed_pass": 6,
+      "quality_pass": 5,
+      "passed": 5,
+      "png_win": 4,
+      "strict_and_png": 4,
+      "seeds_passing_both_scenes": [
+        43,
+        45
+      ],
+      "worst_seconds_left": 9.807402513193665,
+      "alex_wins": 3,
+      "worst_margin": {
+        "vs_native_a0_psnr": 0.005569276355561925,
+        "vs_native_a0_ssim": 0.0002034902572631836,
+        "vs_native_a0_lpips_vgg": 0.0038660920801616983,
+        "vs_clip_a0_psnr": 0.021474656604585363,
+        "vs_clip_a0_ssim": -0.0001509135419671681,
+        "vs_clip_a0_lpips_vgg": 0.0010907379063692657,
+        "png_vs_clip_a0_psnr": 0.021455401466006663,
+        "png_vs_clip_a0_ssim": -0.0001358308575369893,
+        "png_vs_clip_a0_lpips_vgg": -5.5657869035552476e-05
+      }
+    },
+    "gain9": {
+      "speed_pass": 6,
+      "quality_pass": 6,
+      "passed": 6,
+      "png_win": 6,
+      "strict_and_png": 6,
+      "seeds_passing_both_scenes": [
+        43,
+        44,
+        45
+      ],
+      "worst_seconds_left": 9.79470511196996,
+      "alex_wins": 3,
+      "worst_margin": {
+        "vs_native_a0_psnr": 0.0024958110990951354,
+        "vs_native_a0_ssim": 9.581872395103552e-05,
+        "vs_native_a0_lpips_vgg": 0.005423081772668037,
+        "vs_clip_a0_psnr": 0.018401191348118573,
+        "vs_clip_a0_ssim": 6.322969089855857e-05,
+        "vs_clip_a0_lpips_vgg": 0.002504799176346162,
+        "png_vs_clip_a0_psnr": 0.018304643176850988,
+        "png_vs_clip_a0_ssim": 7.839094508776956e-05,
+        "png_vs_clip_a0_lpips_vgg": 0.0008043646812438965
+      }
+    },
+    "gain12": {
+      "speed_pass": 6,
+      "quality_pass": 5,
+      "passed": 5,
+      "png_win": 5,
+      "strict_and_png": 5,
+      "seeds_passing_both_scenes": [
+        43,
+        45
+      ],
+      "worst_seconds_left": 9.837135998968733,
+      "alex_wins": 3,
+      "worst_margin": {
+        "vs_native_a0_psnr": 0.001206897553942099,
+        "vs_native_a0_ssim": -4.2801811581560933e-05,
+        "vs_native_a0_lpips_vgg": 0.006672314944721425,
+        "vs_clip_a0_psnr": 0.017112277802965536,
+        "vs_clip_a0_ssim": -6.114301227388985e-05,
+        "vs_clip_a0_lpips_vgg": 0.003583263944495818,
+        "png_vs_clip_a0_psnr": 0.017050516037713237,
+        "png_vs_clip_a0_ssim": -4.1076115199434327e-05,
+        "png_vs_clip_a0_lpips_vgg": 0.001520465043458069
+      }
+    },
+    "spread6": {
+      "speed_pass": 6,
+      "quality_pass": 6,
+      "passed": 6,
+      "png_win": 6,
+      "strict_and_png": 6,
+      "seeds_passing_both_scenes": [
+        43,
+        44,
+        45
+      ],
+      "worst_seconds_left": 3.9827798439364415,
+      "alex_wins": 3,
+      "worst_margin": {
+        "vs_native_a0_psnr": 0.007883798508416362,
+        "vs_native_a0_ssim": 0.00023190464292255353,
+        "vs_native_a0_lpips_vgg": 0.0058235767341795475,
+        "vs_clip_a0_psnr": 0.0237891787574398,
+        "vs_clip_a0_ssim": 8.141181685705767e-05,
+        "vs_clip_a0_lpips_vgg": 0.002682549709623505,
+        "png_vs_clip_a0_psnr": 0.023760296049569973,
+        "png_vs_clip_a0_ssim": 9.754300117492676e-05,
+        "png_vs_clip_a0_lpips_vgg": 0.0009815957058559588
+      }
+    },
+    "spread8": {
+      "speed_pass": 6,
+      "quality_pass": 6,
+      "passed": 6,
+      "png_win": 6,
+      "strict_and_png": 6,
+      "seeds_passing_both_scenes": [
+        43,
+        44,
+        45
+      ],
+      "worst_seconds_left": 4.447453750035493,
+      "alex_wins": 3,
+      "worst_margin": {
+        "vs_native_a0_psnr": 0.007982163202193249,
+        "vs_native_a0_ssim": 0.00015497207641601562,
+        "vs_native_a0_lpips_vgg": 0.007209674943061101,
+        "vs_clip_a0_psnr": 0.023887543451216686,
+        "vs_clip_a0_ssim": 0.0001366308757236867,
+        "vs_clip_a0_lpips_vgg": 0.00396169857545331,
+        "png_vs_clip_a0_psnr": 0.023843946911039637,
+        "png_vs_clip_a0_ssim": 0.00015568165552048985,
+        "png_vs_clip_a0_lpips_vgg": 0.0018150745467706009
+      }
+    },
+    "early9": {
+      "speed_pass": 6,
+      "quality_pass": 6,
+      "passed": 6,
+      "png_win": 6,
+      "strict_and_png": 6,
+      "seeds_passing_both_scenes": [
+        43,
+        44,
+        45
+      ],
+      "worst_seconds_left": 6.358429267973406,
+      "alex_wins": 3,
+      "worst_margin": {
+        "vs_native_a0_psnr": 0.004267465500603862,
+        "vs_native_a0_ssim": 0.00011000462940757849,
+        "vs_native_a0_lpips_vgg": 0.005707191569464559,
+        "vs_clip_a0_psnr": 0.0201728457496273,
+        "vs_clip_a0_ssim": 9.166342871524957e-05,
+        "vs_clip_a0_lpips_vgg": 0.0031401399861682444,
+        "png_vs_clip_a0_psnr": 0.020111265636625575,
+        "png_vs_clip_a0_ssim": 0.00011059783753897268,
+        "png_vs_clip_a0_lpips_vgg": 0.001285754144191742
+      }
+    },
+    "structure9": {
+      "speed_pass": 6,
+      "quality_pass": 5,
+      "passed": 5,
+      "png_win": 6,
+      "strict_and_png": 5,
+      "seeds_passing_both_scenes": [
+        43,
+        45
+      ],
+      "worst_seconds_left": 10.009654639958171,
+      "alex_wins": 3,
+      "worst_margin": {
+        "vs_native_a0_psnr": -0.012993131365096389,
+        "vs_native_a0_ssim": 0.00028036889575777657,
+        "vs_native_a0_lpips_vgg": 0.005384094658352101,
+        "vs_clip_a0_psnr": 0.002912248883927049,
+        "vs_clip_a0_ssim": 8.21433284066142e-05,
+        "vs_clip_a0_lpips_vgg": 0.0024454593658447266,
+        "png_vs_clip_a0_psnr": 0.0028810955229232604,
+        "png_vs_clip_a0_ssim": 9.457089684228315e-05,
+        "png_vs_clip_a0_lpips_vgg": 0.0008722821419889226
+      }
+    },
+    "anchor9": {
+      "speed_pass": 6,
+      "quality_pass": 5,
+      "passed": 5,
+      "png_win": 6,
+      "strict_and_png": 5,
+      "seeds_passing_both_scenes": [
+        43,
+        45
+      ],
+      "worst_seconds_left": 9.744630202971166,
+      "alex_wins": 3,
+      "worst_margin": {
+        "vs_native_a0_psnr": -0.002930686587379938,
+        "vs_native_a0_ssim": 0.0002270766666957469,
+        "vs_native_a0_lpips_vgg": 0.005316698125430536,
+        "vs_clip_a0_psnr": 0.0129746936616435,
+        "vs_clip_a0_ssim": 1.887570727954202e-05,
+        "vs_clip_a0_lpips_vgg": 0.002109658989039309,
+        "png_vs_clip_a0_psnr": 0.01294381277901735,
+        "png_vs_clip_a0_ssim": 3.176656636327824e-05,
+        "png_vs_clip_a0_lpips_vgg": 0.0006823566826907046
+      }
+    },
+    "wide9": {
+      "speed_pass": 6,
+      "quality_pass": 5,
+      "passed": 5,
+      "png_win": 5,
+      "strict_and_png": 5,
+      "seeds_passing_both_scenes": [
+        43,
+        45
+      ],
+      "worst_seconds_left": 9.671785173908575,
+      "alex_wins": 3,
+      "worst_margin": {
+        "vs_native_a0_psnr": 0.012537002563476562,
+        "vs_native_a0_ssim": 0.00036537931078950425,
+        "vs_native_a0_lpips_vgg": 0.006125318862143042,
+        "vs_clip_a0_psnr": 0.0284423828125,
+        "vs_clip_a0_ssim": -0.00041578845544298915,
+        "vs_clip_a0_lpips_vgg": 0.0019331350922584534,
+        "png_vs_clip_a0_psnr": 0.028388795398530675,
+        "png_vs_clip_a0_ssim": -0.00039068948138842874,
+        "png_vs_clip_a0_lpips_vgg": 0.00039683756503192114
+      }
+    },
+    "plain9": {
+      "speed_pass": 6,
+      "quality_pass": 5,
+      "passed": 5,
+      "png_win": 5,
+      "strict_and_png": 5,
+      "seeds_passing_both_scenes": [
+        43,
+        45
+      ],
+      "worst_seconds_left": 10.078830030135578,
+      "alex_wins": 3,
+      "worst_margin": {
+        "vs_native_a0_psnr": -0.004760469709125914,
+        "vs_native_a0_ssim": -0.00022566034680326919,
+        "vs_native_a0_lpips_vgg": 0.004595965147018433,
+        "vs_clip_a0_psnr": 0.011144910539897523,
+        "vs_clip_a0_ssim": -0.0002440015474955981,
+        "vs_clip_a0_lpips_vgg": 0.0026696981354193405,
+        "png_vs_clip_a0_psnr": 0.011088144211541362,
+        "png_vs_clip_a0_ssim": -0.00022333860397338867,
+        "png_vs_clip_a0_lpips_vgg": 0.0009404596957293399
+      }
+    },
+    "random9": {
+      "speed_pass": 6,
+      "quality_pass": 4,
+      "passed": 4,
+      "png_win": 4,
+      "strict_and_png": 4,
+      "seeds_passing_both_scenes": [
+        43,
+        45
+      ],
+      "worst_seconds_left": 10.188180633907905,
+      "alex_wins": 3,
+      "worst_margin": {
+        "vs_native_a0_psnr": -0.005449113391694738,
+        "vs_native_a0_ssim": -0.0001503853570847813,
+        "vs_native_a0_lpips_vgg": 0.00480157207875026,
+        "vs_clip_a0_psnr": 0.0104562668573287,
+        "vs_clip_a0_ssim": -0.0001687265577771102,
+        "vs_clip_a0_lpips_vgg": 0.002311357720331697,
+        "png_vs_clip_a0_psnr": 0.01040731157575081,
+        "png_vs_clip_a0_ssim": -0.000150760014851814,
+        "png_vs_clip_a0_lpips_vgg": 0.0006745383143424988
+      }
+    }
+  },
+  "primary_png_confirmed": true,
+  "baseline": "4S paired A0",
+  "primary_passed": true
+}

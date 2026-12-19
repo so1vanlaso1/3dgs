@@ -1,0 +1,139 @@
+\section{Results from rendering to editing}
+
+\subsection{Model size and image quality}
+
+Across the four indoor scenes, A05-Abs used 45.57--54.56\% fewer Gaussians at 7,000 updates. Mean PSNR increased by 0.210--0.739 dB. The local museum pair had the largest relative reduction in count and the smallest change in mean PSNR.
+
+\plate{.99}{tradeoff.pdf}{Count reduction versus change in mean PSNR}{Each point represents one seed-42 pair. Public indoor scenes appear as circles and the local segment as a diamond. The horizontal dashed line denotes equal mean PSNR.}
+
+\grid{Paired changes from the original trainer records, calculated before rounding.}{Yrrrr}{Scene & B00 count & A05-Abs count & Reduction & Gain (dB)}{Room & 831,326 & 452,485 & 45.57\% & +0.739\\ Counter & 742,755 & 381,228 & 48.67\% & +0.210\\ Kitchen & 1,082,362 & 502,536 & 53.57\% & +0.297\\ Bonsai & 1,020,333 & 463,678 & 54.56\% & +0.336\\ Museum matte & 485,156 & 179,792 & 62.94\% & +0.019}
+
+Room gained the most PSNR while making the smallest relative reduction. The museum fit used a separate ceiling of 180,000 and depth supervision. Its position in the plot describes that configuration. It cannot predict the effect of applying the same ceiling to a public scene.
+
+\clearpage
+\subsubsection{What the other image metrics reveal}
+
+The full trainer records allow a check of whether improvements in average pixel error correspond to improvements in structure and learned perceptual distance.
+
+\records{Primary image measurements after 7,000 updates.}{llrrrr}{Scene & Policy & PSNR (dB) & SSIM & LPIPS & Gaussians}{quality}
+
+\plate{.97}{count_psnr.png}{Scene-level size and PSNR changes}{The paired changes shown separately emphasize how little the mean museum image score changes despite the large reduction in count.}
+
+Room and Counter improve on all three measures. Kitchen SSIM drops from 0.91564 to 0.91519 even as PSNR rises. On the museum segment LPIPS increases from 0.18209 to 0.18964. An application sensitive to feature appearance should examine that regression before adopting the smaller model.
+
+The checkpoint files also shrink. On Room, 187.1 MiB becomes 101.8 MiB. Appendix~\ref{details} reports storage, timing and peak allocation for each run. These are measured quantities with different denominators.
+
+\clearpage
+
+\subsection{Stability across views and runs}
+
+The Room result can be examined at two scales. Within the original pair, 34 of 39 evaluation views improve in the 8-bit audit. Across three additional paired runs, mean PSNR increases at each seed.
+
+\plate{.94}{room_rgb.jpg}{Room rendering and a detail crop}{The photograph and the two rendered views show the same scene region. The enlarged crop makes small differences near foliage easier to inspect.}
+
+\plate{.9}{paired_followup.pdf}{Repeated Room runs and the Garden transfer}{Three paired Room seeds and one outdoor Garden run. Each bar uses its own matched B00 reference.}
+
+Across three Room seeds the mean gain was 0.674 dB and mean count reduction was 45.6\%. The sample standard deviations were 0.042 dB and 0.3 percentage points, respectively. Garden reached 699,712 primitives and gained 0.365 dB. Its ceiling bound at all 54 events, compared with zero in the Room repetitions. This is evidence for a second allocation regime within the same benchmark family.
+
+\clearpage
+\subsubsection{The influence of one Bonsai view}
+
+The apparent stability of Room does not extend uniformly to the other scenes. The archived panels permit a direct sensitivity check. The final column below removes the single largest gain from each scene after observing the results.
+
+\grid{PSNR differences in dB from decoded 8-bit panels. The final column is a sensitivity analysis.}{Yrrrr}{Scene & Improved & Median & Mean & Without largest gain}{Room & 34/39 & +0.306 & +0.740 & +0.582\\ Counter & 26/30 & +0.152 & +0.215 & +0.184\\ Kitchen & 21/35 & +0.048 & +0.293 & +0.240\\ Bonsai & 20/37 & +0.034 & +0.337 & $-0.023$\\ Matte & 1/3 & $-0.064$ & +0.017 & $-0.386$}
+
+\plate{.94}{bonsai_rgb_extremes.jpg}{Largest gain and loss on Bonsai}{The largest gain appears in the top row. The bottom row shows a regression. Columns give the target image, B00 and A05-Abs for the same view.}
+
+One Bonsai target changes from 17.48 to 30.79 dB. The dark cast in the reference rendering is much less pronounced in the candidate. Another target loses 2.31 dB. The mean over the other 36 views is slightly negative when the largest gain is removed. Its cause remains unresolved, so all 37 views remain in the primary analysis.
+
+\clearpage
+
+\subsection{Raw polygon surfaces}
+
+All ten primary checkpoints yielded nonempty polygon meshes. The extraction settings were common within each pair. The counts below precede cleanup, so later simplification cannot explain their differences.
+
+\records{Topology of the ten primary raw exports.}{llrrr}{Scene & Policy & Triangles & Components & Boundary edges}{mesh}
+
+\plate{.96}{topology.png}{Changes in raw connected components and boundary edges}{Relative change from B00. An increase in boundary edges means more exposed triangle edges under the chosen tessellation.}
+
+Room and Bonsai show reductions in both counts. Counter has fewer components but slightly more boundary edges. Kitchen has 283 additional components and 2,702 more boundary edges. A smaller learned representation can therefore produce a more complex polygon surface.
+
+Bonsai also illustrates a potential ambiguity. Several small blossoms can merge into one reconstructed patch. The component count falls, yet some object separation is lost. The following analysis examines the locations of visible defects before interpreting the count changes.
+
+\clearpage
+\subsubsection{Where surfaces break down}
+
+The same image can contain regions that are easy to render but difficult to reconstruct. A thin leg occupies few pixels after downsampling. A group of blossoms contains many depth changes inside a small footprint. Both features can disappear when a single expected depth is fused.
+
+\grid{Observed defects and what the corresponding measurement misses.}{p{.2\linewidth}YY}{Region & Observation & Consequence}{Room & The broad tabletop survives while thin supports remain incomplete. & A successful tabletop lift says little about support geometry.\\ Kitchen & Fine tread detail merges in the surface. & Mean PSNR can improve while boundaries increase.\\ Bonsai & Blossom colors remain recognizable but neighboring forms join. & Fewer components can accompany loss of separation.\\ Museum & The candidate has a larger opening near the doorway. & Coverage averaged over the image can hide a local gap.}
+
+The topology audit found no duplicate face triples, repeated indices within a face or edges incident to more than two faces across the ten raw meshes. All ten failed the watertightness check.\par A separate Room experiment tested whether encouraging smoother depth would improve the surface. At update 3,000 the run introduced an edge-aware log-depth curvature penalty with weight 0.01. The candidate's curvature proxy fell by 3.06\%, while its connected components rose from 1,162 to 1,216. Boundary edges increased from 16,807 to 17,700.
+
+The penalty made the measured depth derivative smaller without resolving surface continuity. The primary candidate therefore keeps the original objective. A future surface regularizer should be evaluated against missing structures and independent distances as well as the quantity it directly minimizes.
+
+\clearpage
+
+\subsection{Museum depth agreement}
+
+The D455 segment tests whether an attractive image and a smaller checkpoint predict better agreement with the depth channel. The doorway is particularly informative because its bright opening meets a darker wall over a short image distance.
+
+\plate{1}{matte_mesh.jpg}{Museum doorway in the photograph and raw meshes}{The two raw meshes are seen from the reserved camera. The opening and its boundary expose differences that a whole-image score averages away.}
+
+\grid{Sensor discrepancies in centimetres on pairwise common pixels. Coverage uses all stable pixels.}{Ylrrrr}{Prediction & Policy & Coverage & Signed median & Abs. median & Abs. P90}{Expected depth & B00 & 99.95\% & $-6.64$ & 7.37 & 21.62\\ Expected depth & A05-Abs & 99.88\% & $-7.33$ & 7.97 & 21.25\\ Mesh first hit & B00 & 97.30\% & $-8.32$ & 8.38 & 20.20\\ Mesh first hit & A05-Abs & 97.82\% & $-9.34$ & 9.47 & 20.28}
+
+The candidate mesh covers another 0.52 percentage points of the stable set. On the pixels shared with B00, median absolute discrepancy increases by 1.09 cm. The median worsens in each of the three reserved views. Additional coverage and worse agreement can occur together.
+
+Both Gaussian predictions already have negative signed medians. A larger absolute median is visible for the candidate before any triangles are extracted. This directs attention to the learned depth and the shared calibration pipeline as well as the fusion grid.
+
+\clearpage
+\subsubsection{Does a finer grid remove the offset?}
+
+Both checkpoints were held fixed while the volume resolution changed. The 21 fitting cameras, image scale, opacity threshold, crop and absolute truncation length of 0.1726 normalized units stayed constant. The original 192 grid was compared with 128 and 256.
+
+\records{Depth on 856,383 shared pixels across eight outputs. Errors are in centimetres.}{llrrrr}{Output & Policy & Coverage & Signed median & Abs. median & Abs. P90}{matte_grid_depth_rows}
+
+\plate{1}{matte_grid_discrepancy.png}{Sensor discrepancy across three fusion grids}{Held-out museum frame 6487. Blue indicates predictions closer to the camera than the sensor measurement. Gray pixels lie outside the common support. Colors saturate at $\pm20$ cm.}
+
+On this shared set the candidate mesh medians range from 9.31 to 9.35 cm. B00 ranges from 8.25 to 8.30 cm. The ordering persists at every resolution. The 192-grid values differ from the previous table because more predictions must be valid at each retained pixel.
+
+The sensor and reconstruction share calibration and pose estimation. This experiment rules out a simple remedy through finer sampling within the tested interval. It cannot identify the absolute physical error of either surface.
+
+\clearpage
+
+\subsection{Editing the extracted object}
+
+The raw trial selects a connected region within four voxels of a corresponding camera-ray intersection. The peak displacement is half a voxel toward the camera. All ten saved projects reopened with displaced vertices. Both Room meshes moved 108 vertices. The museum meshes moved 97 under B00 and 84 under A05-Abs.
+
+The separate Room demonstration begins from the candidate's 119,987 raw triangles. Filtering retains 119,454 and simplification leaves 77,624. The cleaned mesh contains 748 components and 13,386 boundary edges.
+
+\plate{.96}{room_cleanup.png}{Room silhouettes before and after cleanup}{The rows show the coffee table, a plant and furniture supports. Each row compares the photograph with raw and cleaned color and depth renderings at fixed cameras.}
+
+The coffee-table crop changed zero hit pixels out of 96,292. In the foliage crop, 374 pixels lost a hit and 17 gained one. Thin supports were incomplete before cleanup. These observations locate the cost of simplification more precisely than a single percentage of triangles removed.
+
+A stable outline in one crop does not guarantee stable depth inside it. The final test evaluates the geometry that Blender actually saves.
+
+\clearpage
+\subsubsection{Reopening the tabletop lift}
+
+A connected patch on the front-left tabletop was selected using a scene-coordinate seed, local height and upward surface orientation. A cosine falloff concentrates movement near the center of the patch. A shape key stores the change relative to the basis geometry.
+
+\plate{.98}{tabletop_edit.jpg}{Tabletop before editing and after reopening}{The highlighted area identifies the changed region. Evaluating the saved file in a second Blender process recovered a peak displacement of 0.040 normalized scene units along positive $Z$.}
+
+\grid{The archived demonstration and the fresh public replay.}{Yrr}{Measurement & Archived & Replay}{Candidate Gaussians & 452,485 & 452,409\\ Raw triangles & 119,987 & 119,061\\ Cleaned triangles & 77,624 & 76,971\\ Cleaned components & 748 & 779\\ Cleaned boundary edges & 13,386 & 13,559\\ Selected vertices & 14 & 12\\ Peak lift in scene units & 0.040 & 0.040}
+
+The replay recovers the same commanded peak on a different triangulation. The patch contains two fewer vertices. Requiring identical vertex indices would have rejected a geometrically corresponding operation simply because the sampling changed.
+
+The reopened edit demonstrates persistence at the tested location. Neither the peak nor the highlighted area supplies a conversion to millimetres. That conversion is part of the next phase.
+
+\clearpage
+
+\subsection{Acceptance review}
+
+\label{accept}
+
+The report separates an observed success from a requirement whose full verification would need a more detailed record. The review applies to the stated scenes and operations.
+
+\grid{Disposition of the eight requirements from Chapter 2.}{p{.09\linewidth}p{.15\linewidth}Y}{ID & Status & Evidence and remaining qualification}{R1 & Met & The public splits and bounded museum segment each have registered fitting and evaluation cameras. Full-route registration is outside this acceptance boundary.\\ R2 & Met & The primary pair records identify the initializer, ordered fitting frames, target digests and common 7,000-update horizon.\\ R3 & Met & Every candidate has fewer Gaussians and a smaller checkpoint. The museum reduction is 62.94\%.\\ R4 & Partial & Mean PSNR improves in every pair. Kitchen SSIM and local LPIPS regress, and the Bonsai mean depends heavily on one view.\\ R5 & Partial & Ten nonempty meshes were exported and examined. An exhaustive per-face index audit for every original export is not documented here.\\ R6 & Met & Coverage and common-support discrepancies were measured. The candidate has worse median agreement on the museum segment.\\ R7 & Partial & All ten raw edits persisted. A uniform numerical tolerance and per-vertex residual record for all ten are still needed for complete certification.\\ R8 & Met & The public replay repeats the tabletop operation with a different triangulation and the same measured peak lift.}
+
+The strongest evidence is the consistent reduction in representation size under matched inputs. The most consequential counterexample is the museum mesh. It covers more of the stable depth domain while disagreeing more with the sensor on the pixels both methods reach.
+

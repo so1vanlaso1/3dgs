@@ -1,0 +1,49 @@
+\front{Declaration}
+I submit this report for the Specialized Project in Computer Science. It describes my work on allocating Gaussian primitives, comparing reconstructions and testing a local edit. I distinguish the experiments carried out for this project from published methods, public datasets and third-party software.
+
+The public reconstructions use the distributed camera models. The museum study uses a local recording. Its depth measurements serve as a consistency check, and the report identifies where the same capture system contributed to the reconstruction.
+
+\begin{flushright}\StudentName\\Student ID 2352696\end{flushright}
+\vspace{12mm}
+\front{Acknowledgements}
+I thank my supervisor, \LecturerName, for guidance during the Specialized Project. I also thank the Faculty of Computer Science and Engineering for the opportunity to investigate a problem that connects image formation, geometric reconstruction and practical design.
+
+The public photographs and camera models released with Mip-NeRF 360 made it possible to compare methods on the same views. The developers of gsplat, COLMAP, Open3D and Blender provided the tools on which the implementation and verification procedures depend.
+\clearpage
+\front{Abstract}
+A reconstructed room can look convincing from a new viewpoint even when its furniture is difficult to edit. This project investigates whether a smaller 3D Gaussian Splatting model can preserve image quality and yield a polygon mesh suitable for a local change. I compared the default gsplat strategy with a policy that uses absolute image gradients, a scheduled primitive ceiling and splits along each selected Gaussian's longest axis. The two methods shared camera sequences and a depth-fusion procedure.
+
+After 7,000 updates on four public indoor scenes, the candidate used 45.57--54.56\% fewer Gaussians and improved mean held-out peak signal-to-noise ratio by 0.210--0.739 dB. One view accounted for most of the gain on Bonsai. On a local museum segment, the candidate reduced the Gaussian count by 62.94\%, while median absolute mesh disagreement with the depth sensor increased from 8.38 to 9.47 cm.
+
+All ten raw meshes retained a local edit after reopening. A separate lift on a cleaned tabletop persisted after reopening and was repeated on a newly reconstructed surface. These results support compact rendering and local editing under the tested conditions. Establishing dimensional accuracy requires an independent reference.
+
+\lead{Keywords} 3D Gaussian Splatting, primitive allocation, novel-view synthesis, depth fusion, mesh editing.
+\clearpage
+\begingroup\small\linespread{1.04}\selectfont\setlength{\parskip}{0pt}
+\tableofcontents\clearpage
+\phantomsection\addcontentsline{toc}{section}{List of Figures}\listoffigures\clearpage
+\phantomsection\addcontentsline{toc}{section}{List of Tables}\linespread{.935}\selectfont\listoftables\clearpage
+\endgroup
+\front{Abbreviations and notation}
+\begin{tabularx}{\linewidth}{@{}lY@{}}\toprule
+Term & Meaning in this report\\\midrule
+3DGS & Three-dimensional Gaussian Splatting\\
+B00 & Default gsplat growth strategy under the project schedule\\
+A04 & Earlier budgeted strategy using signed gradients\\
+A05-Abs & Candidate using absolute gradients and budgeted splitting\\
+RGB-D & Red, green and blue channels with aligned depth\\
+SfM & Structure from motion\\
+TSDF & Truncated signed distance field\\
+PSNR & Peak signal-to-noise ratio, in decibels (dB)\\
+SSIM & Structural similarity index measure\\
+LPIPS & Learned perceptual image patch similarity, reported as a distance\\
+ED & Expected depth of the composited Gaussian layers\\
+P90 & Ninetieth percentile\\
+MiB, GiB & $2^{20}$ and $2^{30}$ bytes respectively\\
+$N_k,C_k$ & Live count and scheduled ceiling at event $k$\\
+$\mathcal E_k$ & Eligible parents at that event\\
+$s_{\rm scene}$ & Scale of the normalized scene used by the loader\\
+$\Delta,\tau$ & Voxel spacing and signed distance truncation length\\
+\bottomrule\end{tabularx}
+\par\medskip
+A \emph{pair} consists of two training runs on one scene under matched inputs. A \emph{view} is one camera observation. A \emph{seed} controls a run's random initialization and sampling. Repeated views within a scene share a reconstruction.

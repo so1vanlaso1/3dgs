@@ -1,0 +1,100 @@
+\section{Design of the A07 training method}\label{method}
+\subsection{Why the timing of an edit matters}
+The first design question was whether a model needs to keep changing its population throughout training. An opacity reset can allow hidden primitives to contribute again. Growth can allocate more primitives to a hard region. Combining them late in training leaves fewer updates for the new configuration to settle.
+
+A controlled Bonsai experiment saved a common state immediately before 15K. Four continuations followed the same camera order. Two retained late resets and two suppressed them. Crossing that choice with the growth switch yields four endpoints at 30K. The scores below are native trainer readings on 32 development cameras.
+
+\matrixbox{Bonsai factorial experiment at 30K}{lYYrrrr}{Arm & Resets & Growth & PSNR & SSIM & LPIPS & Count}{
+A0 & On & On & 31.4498 & 0.93615 & 0.26662 & 469,035\\
+A1 & Off & On & 31.4508 & 0.93484 & 0.26598 & 477,817\\
+A2 & On & Off & 31.0989 & 0.93285 & 0.27440 & 384,639\\
+A3 & Off & Off & 31.4971 & 0.93711 & 0.26524 & 457,543}
+
+Stopping growth while resets continued cost 0.3510 dB. The same change with resets disabled gained 0.0463 dB. The difference between those effects is about 0.397 dB. Treating growth as independently beneficial would have hidden this interaction. A2 also had the fewest Gaussians and the worst scores on all three measures.
+
+The recovery records give a second reason to examine timing. At the last observation, 90 updates after a reset, 110 of 128 affected patch observations had yet to recover both RGB and gradient error. These observations share a scene and a training history. They motivate a quieter refinement phase without estimating a universal recovery time.
+
+\topic{Choosing among three ways to spend computation}
+\textbf{Continue population changes.} Extra growth gives a scene a way to represent missing structure. It also changes the optimization problem while learning rates are falling. The Bonsai result suggests that a late intervention should have a measured benefit large enough to justify the recovery period.
+
+\textbf{Route updates toward poorly recovered regions.} The controller observes errors before an intervention and at a later visit. A large current error, a slow decrease and a high measured cost carry different information. A patch may be hard because it contains an edge, or because its geometry is occluded in most views. Revisiting it is useful only when the extra work changes the prediction.
+
+The 3E pilot saved 15.55 seconds in the Bonsai continuation with balanced coverage, but lost 0.0077 dB and increased LPIPS by 0.000118. An early eight-scene transfer produced no strict joint wins. Attribution itself was expensive. In a Bonsai profile, the attribution step took 57.71 ms on a scored view. A scatter reduction brought this to 25.30 ms. Absolute-gradient backward took 23.34 ms and an Adam copy took 9.38 ms in the same profile. These isolated operations differ in frequency, so adding them would give a misleading iteration time.
+
+\textbf{Keep full-image coverage and schedule the expensive terms.} The third approach renders a complete fitting view, updates the model from image loss and purchases a feature gradient on selected steps. This keeps the primary observation rule independent of a patch's recent error. It also permits a direct comparison with a sparse fixed schedule.
+
+\matrixbox{Decision criteria for allocating a fixed training budget}{P{3.6cm}YY}{Alternative & Main opportunity & Reason for the decision}{
+Late changes & Add capacity at difficult edges & Restrict them after the evidence of coupled reset and growth effects.\\
+Regional selection & Avoid easy regions & Retain as a challenger until it improves on equal-rate sampling.\\
+Scheduled features & Preserve coverage with fewer feature calls & Use as the primary design and measure the loss from removing calls.}
+
+\topic{C3 from initialization to 21,000 updates}
+The final method applies a single schedule to every scene. It changes the model structure early, then spends most of the remaining time refining existing parameters. Figure~\ref{timeline} separates population control from changes in supervision.
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[x=.70cm,y=1cm,font=\small]
+\fill[navy!14] (0,0) rectangle (12,1);
+\fill[sea!21] (12,0) rectangle (15,1);
+\fill[navy!25] (15,0) rectangle (21,1);
+\node at (6,.5){Formation};
+\node at (13.5,.5){Transition};
+\node at (18,.5){Refinement};
+\foreach \x in {0,3,6,9,12,15,21}{\draw[navy] (\x,0)--(\x,-.13) node[below]{\x K};}
+\foreach \x/\t in {3/Reset,6/Reset,9/Cutoff,12/Split,14/VGG}{\draw[sea] (\x,1)--(\x,1.25) node[above]{\t};}
+\draw[very thick,sea] (19.2,1.12)--(21,1.12) node[midway,above]{Taper};
+\end{tikzpicture}
+\caption[The C3 optimizer schedule]{Positions count optimizer updates. The final taper spans 1,800 updates. VGG calls begin before the dual-range objective.}\label{timeline}
+\end{figure}
+
+\textbf{Formation.} Cache fitting pixels and use full frames for the image loss. Retain absolute-gradient growth. Reset opacity at 3K and 6K. At 9K, switch to the near plane estimated from fitting observations and omit the scheduled opacity reset. The last ordinary population edit occurs at 11.9K.
+
+\textbf{Transition.} At 12K, select up to 0.4\% of the population for redistribution. Splitting a parent along its long axis creates additional spatial support. Removing a weak donor pays for the extra row. The event can alter where the model places capacity even though its total row count is unchanged.
+
+After 12K, accumulate higher-order SH gradients over pairs of updates and apply their average. Other parameter groups continue to update every step. This choice reduces work on directional color while retaining frequent geometry and opacity updates.
+
+\textbf{Refinement.} Feature calls begin at 14K. The final 6K use dual-range supervision and the RMS term described next. The optimizer tapers learning rates during the last 1.8K. A 64-update EMA half-life smooths the parameters used for the endpoint. The schedule makes 3,500 feature calls in total.
+
+\topic{Image loss and intermittent feature gradients}
+Let $\ell_1$ denote mean absolute RGB error, $\ell_s$ the implementation's structural loss and $m$ the mean squared error. During final refinement, C3 differentiates the full-image objective
+\[
+ L_{\rm image}=0.65\ell_1+0.35\ell_s+1.125m+
+ 0.20\sqrt{m+(4/255)^2}.
+\]
+The derivative of the last term with respect to $m$ is $0.10/\sqrt{m+(4/255)^2}$. Its influence relative to the linear MSE term increases as error falls. The offset bounds the multiplier near zero. The observed effect on PSNR and SSIM can therefore differ, which motivates testing this term separately.
+
+\textbf{Two input ranges.} Every second update uses a patch of the rendered image and the corresponding target. Successive feature calls alternate the original range with
+\[
+ T(x)=0.5+0.5\operatorname{clip}(x,0,1).
+\]
+Both sides receive the same transformation. Compressing the range changes the activations seen by the feature network. It preserves the ordering of in-range intensities. The full-image RGB objective continues to use the original values.
+
+\textbf{Guarding against local conflict.} For an $8\times8$ block, let $r$ be the vector of RGB residuals and $g$ the feature gradient. When $g^\top r<0$, a step in the direction $-g$ would increase squared RGB error to first order in image space. The projection can be written for nonzero $r$ as
+\[
+ g'=g-\frac{\min(0,g^\top r)}{\lVert r\rVert^2}r.
+\]
+For zero residual no opposing component needs removal. After normalization to unit RMS, the patch direction enters the image gradient with gain $9/N$, where $N$ counts all RGB elements of the image. This is a gradient addition. Treating the displayed scalar loss as the complete update would omit the perceptual intervention.
+
+The projection acts on pixels. The optimizer operates on shared scene parameters through the renderer Jacobian. A blockwise condition in image space cannot guarantee that every camera's SSIM will improve after an Adam step.
+
+\topic{Selecting a camera cutoff without validation feedback}
+A near plane removes geometry closer to the camera than a selected depth. If the cutoff is too far away, the renderer may discard visible foreground structure. If it is too close, it may include unwanted near-camera contributions. Indoor transfer motivated a choice between a fitted depth $z$ and a shorter depth $0.75z$.
+
+For each fitting camera $i$ and error type $e$, calculate the improvement of the shorter cutoff as a log ratio,
+\[
+ d_{i,e}=10\log_{10}\frac{e_i(z)}{e_i(0.75z)}.
+\]
+For each error type separately, discard its most favorable gain. With $n$ fitting observations the retained score is
+\[
+ D_e=\frac{\sum_i d_{i,e}-\max_i d_{i,e}}{n-1}.
+\]
+A single large improvement cannot determine the outcome. Use the shorter depth only when both mean squared error and structural error give a positive retained score. Otherwise retain $z$.
+
+\matrixbox{Information available to each operation}{P{4cm}YY}{Operation & Permitted inputs & Output}{
+Model fitting & Fitting images, poses and current scene parameters & Updated representation and averaged weights\\
+Cutoff selection & Paired fitting errors at the two depths & One depth for rendering\\
+Development scoring & Held-out development predictions and targets & Candidate comparison and repeat decision\\
+Official scoring & Frozen recipe and official target images & Descriptive benchmark with no feedback to fitting}
+
+Room alone selected the shorter depth among the nine primary cases. Its development PNG PSNR improved by 0.1854 dB relative to the default C3 cutoff. This is a comparison between two renderings of C3. The larger difference between C3 and A0 includes changes to the entire training procedure.
+
+The same rule selected Room in the official run. A hard-coded exception for Room would have produced the same observed choice here, but it would have no defined behavior on a new room. The fitting-only criterion provides that behavior.

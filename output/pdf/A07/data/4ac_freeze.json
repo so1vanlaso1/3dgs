@@ -1,0 +1,11 @@
+{
+  "winner": null,
+  "registration": "f8b06dce651d96f8b92251acb44c16b242920f2d3896df8b8bc7ab474e40d810",
+  "comparisons": "d0d673e001b3c77d5e7e019064249f601c97083e645956be6117a92c4d17f1fa",
+  "arms": [
+    "C3_dual_rms",
+    "grow_gated",
+    "sh4",
+    "C3_long"
+  ]
+}
