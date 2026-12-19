@@ -110,29 +110,61 @@ def locked(path):
 ORIGINAL = "673aa8fec2bc1049cbe5f218736d276890e85210"
 
 
+SHARED = "ebc048fd335d5d6e138cc4ccabd4f04ffa47418e"
+
+
+def upgrade_patch(name, before, after):
+    record = OUT / (name + "_upgrade.json")
+    patch = OUT / (name + ".patch")
+    if record.exists():
+        old = load(record)
+        need(
+            old["original"] == before
+            and old["revision"] == after
+            and old["patch"] == sha(patch),
+            "upgrade changed",
+        )
+        return
+    subprocess.run(
+        [
+            "git",
+            "diff",
+            "--binary",
+            "--output=" + str(patch),
+            before,
+            after,
+            "--",
+            "scripts",
+        ],
+        check=True,
+    )
+    write(
+        record,
+        {
+            "original": before,
+            "revision": after,
+            "patch": sha(patch),
+            "unix": time.time(),
+        },
+    )
+
+
 def shared_upgrade(obj, revision):
-    # Keep the original registration and all stage keys byte-for-byte intact.
     need(
-        obj["revision"] == ORIGINAL
-        and capture("git", "rev-parse", "HEAD^") == ORIGINAL,
+        obj["revision"] in (ORIGINAL, SHARED)
+        and capture("git", "rev-parse", "HEAD^") == SHARED,
         "checkout changed, use registered revision",
     )
-    paths = set(capture("git", "diff", "--name-only", ORIGINAL, revision).splitlines())
+    paths = set(capture("git", "diff", "--name-only", SHARED, revision).splitlines())
     need(
-        "scripts/drgs_final/run.py" in paths
+        "scripts/drgs_final/environment.py" in paths
         and paths
         <= {
             "docs/EXPERIMENT_LOG.md",
-            *(
-                "scripts/drgs_final/" + n
-                for n in (
-                    "run.py",
-                    "report.py",
-                    "test_final.py",
-                    "README.md",
-                    "resume_shared.py",
-                )
-            ),
+            "scripts/drgs_final/run.py",
+            "scripts/drgs_final/environment.py",
+            "scripts/drgs_final/test_final.py",
+            "scripts/drgs_final/README.md",
         },
         "unexpected changes in shared GPU upgrade",
     )
@@ -142,37 +174,9 @@ def shared_upgrade(obj, revision):
         and obj["recipe"] == PIN,
         "original campaign evidence changed",
     )
-    record = OUT / "shared_upgrade.json"
-    if record.exists():
-        old = load(record)
-        need(
-            old["revision"] == revision and old["patch"] == sha(OUT / "shared.patch"),
-            "upgrade changed",
-        )
-        return
-    patch = OUT / "shared.patch"
-    subprocess.run(
-        [
-            "git",
-            "diff",
-            "--binary",
-            "--output=" + str(patch),
-            ORIGINAL,
-            revision,
-            "--",
-            "scripts",
-        ],
-        check=True,
-    )
-    write(
-        record,
-        {
-            "original": ORIGINAL,
-            "revision": revision,
-            "patch": sha(patch),
-            "unix": time.time(),
-        },
-    )
+    if obj["revision"] == ORIGINAL:
+        upgrade_patch("shared", ORIGINAL, SHARED)
+    upgrade_patch("renderer", SHARED, revision)
 
 
 def register(args):

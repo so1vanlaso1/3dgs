@@ -7322,3 +7322,13 @@ Calypso operator reported ten idle minutes after Starting fit official/room/42/D
 Removed the ten-minute GPU occupancy gate from fresh fits at the operator's request. Retained the same two physical GPU assignments, campaign locks, training recipe, evidence hashes and quality gates. Concurrent processes or missing telemetry exclude matched training speedups. Record peak sampled process counts, raw times and stage revisions. Preserve original registrations from 673aa8fe, archive the script patch, reuse sealed work and retry unsealed tasks. The Linux handoff checks the old supervisor identity and pending fit and waits for child processes before retiring that supervisor.
 
 All 18 local fixtures and Ruff passed, including shared telemetry, immediate worker launch, sealed resume, handoff conditions and rejection of unexpected upgrade paths. Live Linux signals could not be tested locally because WSL virtualization is disabled. Calypso workload and available memory remain unverified. No training or remote process changes were performed locally.
+
+The first live shared handoff failed before signaling or merging because Calypso Python lacks os.pidfd_open. Use an in-memory Linux x86_64 syscall adapter for both pidfd calls with a self probe before the existing supervisor checks. Keep the registered migration target at ebc048fd. Live recovery pending.
+
+Calypso shared launch reached the FastGS renderer build. The supplied 120-line excerpt ended at environment.py pip install and showed the PyTorch Ninja wrapper failure, with the compiler diagnostic outside the excerpt. The local Windows header workaround is insufficient evidence for a Linux fix. Requested targeted compiler diagnostics and live campaign progress before changing the build or restarting.
+
+### Calypso FastGS and Graphdeco renderer build recovery
+
+The supplied console excerpt shows CUDA 12.2.91, system GCC 13.3.0 and missing std::uintptr_t, uint32_t and uint64_t in both rasterizer_impl.h files. The old occupancy failure predates the new shared-mode entry. Both smoke checks passed and the official Room fit was announced. Completion remains unknown.
+
+Prepend cstdint and stdint.h to the temporary renderer build copies only. Record both header hashes in the build metadata and cache key. Preserve earlier shared GPU migration evidence and add an incremental renderer patch for registrations from 673aa8fe or ebc048fd. Queue the update behind the launch lock so no active work is interrupted. All 19 local fixtures and Ruff passed. Both pinned headers accepted the transformation. Calypso CUDA builds and training remain unverified.

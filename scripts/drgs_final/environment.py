@@ -20,6 +20,7 @@ from core import (
     PY,
     ROOT,
     capture,
+    digest,
     load,
     need,
     sha,
@@ -178,6 +179,20 @@ def checkout(name, url, rev):
     return repo
 
 
+RENDER_HEADER = "cuda_rasterizer/rasterizer_impl.h"
+
+
+def renderer_headers(src):
+    # Both pinned renderers rely on transitive includes for std::uintptr_t
+    # and the global uint32_t/uint64_t typedefs. Supply both namespaces.
+    original = (src / RENDER_HEADER).read_bytes()
+    need(
+        b"std::uintptr_t" in original and b"uint32_t" in original,
+        "unexpected rasterizer header",
+    )
+    return b"#include <cstdint>\n#include <stdint.h>\n" + original
+
+
 def build(name):
     fast = name == "FastGS"
     repo = checkout(
@@ -222,7 +237,10 @@ def build(name):
                 checkout("FastGS", "https://github.com/fastgs/FastGS.git", FAST)
                 / "submodules/simple-knn"
             )
+    patched = renderer_headers(sub / renderer)
     meta = {
+        "original_header": sha(sub / renderer / RENDER_HEADER),
+        "compiled_header": digest(patched),
         "commit": capture("git", "-C", repo, "rev-parse", "HEAD"),
         "knn": str(knn),
         "knn_source": sha(knn / "simple_knn.cu"),
@@ -248,6 +266,18 @@ def build(name):
                         "*.pyd",
                     ),
                 )
+                if src == sub / renderer:
+                    (copy / RENDER_HEADER).write_bytes(patched)
+                    need(
+                        sha(copy / RENDER_HEADER) == meta["compiled_header"],
+                        "build header mismatch",
+                    )
+                    print(
+                        "Building",
+                        name,
+                        "with explicit fixed-width integer headers",
+                        flush=True,
+                    )
                 command(
                     PY,
                     "-m",

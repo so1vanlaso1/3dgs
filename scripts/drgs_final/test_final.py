@@ -91,14 +91,31 @@ class Final(unittest.TestCase):
             self.assertTrue(run.completed(job, "fit"))
             self.assertEqual(load(fit / "execution.json")["gpu_policy"], "shared")
 
+    def test_renderer_headers(self):
+        import environment
+
+        with tempfile.TemporaryDirectory() as d:
+            for name in ("FastGS", "Graphdeco"):
+                source = Path(d) / name
+                header = source / environment.RENDER_HEADER
+                write(
+                    header, "#pragma once\nstd::uintptr_t a; uint32_t b; uint64_t c;\n"
+                )
+                raw = header.read_bytes()
+                self.assertEqual(
+                    environment.renderer_headers(source),
+                    b"#include <cstdint>\n#include <stdint.h>\n" + raw,
+                )
+                self.assertEqual(header.read_bytes(), raw)
+
     def test_upgrade_guard(self):
         with (
             patch.object(
                 run,
                 "capture",
                 side_effect=[
-                    run.ORIGINAL,
-                    "scripts/drgs_final/run.py\nscripts/drgs_final/internal.py",
+                    run.SHARED,
+                    "scripts/drgs_final/environment.py\nscripts/drgs_final/internal.py",
                 ],
             ),
             self.assertRaisesRegex(ValueError, "unexpected changes"),
