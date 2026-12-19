@@ -13,7 +13,7 @@ if ! flock -n 9; then
     exit 0
 fi
 printf '\n--- Launch %s ---\n' "$(date -Is)" >>"$log"
-nohup "$python" -u scripts/drgs_final/run.py run </dev/null >>"$log" 2>&1 &
+nohup "$python" -u scripts/drgs_final/run.py run "$@" </dev/null >>"$log" 2>&1 &
 pid=$!
 echo "Started PID $pid. You can disconnect."
 echo "Log: $log"

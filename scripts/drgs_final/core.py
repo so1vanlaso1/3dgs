@@ -228,131 +228,33 @@ def archive(s, seed, m, verify=True):
     return {"path": str(p), "record": r, "policy": policy}
 
 
-def scheduled(reuse):
+def scheduled(reuse=None):
+    """Official seed-42 comparison. Keep original job records for seal compatibility."""
     jobs = {}
-
-    def add(phase, b, proto, s, i, m, updates, source=None, deps=()):
-        t = task(proto, s, i, m)
-        jobs[t] = {
-            "task": t,
-            "phase": phase,
-            "benchmark": b,
-            "protocol": proto,
-            "scene": s,
-            "seed": i,
-            "method": m,
-            "new_updates": updates,
-            "source": source,
-            "deps": list(deps),
-            "device": PIN["jobs"][s]["device"],
-        }
-        return t
-
-    for s in SCENES:
-        archived = reuse.get((s, 42, "closeout"))
-        if archived:
-            add(
-                0 if s == "room" else 1,
-                "B05 B01",
-                "closeout",
-                s,
-                42,
-                "DRGS",
-                0,
-                archived,
-            )
-        for m in ("DRGS", "control"):
-            add(
-                0 if s == "room" else 1 if s in MESH else 6,
-                "B01 B02 B03 B05" if s in MESH else "B02 B03 B05",
-                "official",
-                s,
-                42,
-                m,
-                21000 if m == "DRGS" else 30000,
-            )
-            if s in MESH:
-                add(
-                    0 if s == "room" else (1 if s == "kitchen" else 2),
-                    "B01",
-                    "mesh",
-                    s,
-                    42,
-                    m,
-                    0,
-                    deps=[
-                        task(
-                            "closeout" if archived and m == "DRGS" else "official",
-                            s,
-                            42,
-                            m,
-                        )
-                    ],
-                )
-        for m in ("control", "DRGS"):
-            add(
-                3 if s in SCENES[:3] else 4,
-                "B04 B06",
-                "dev",
-                s,
-                42,
-                m,
-                30000 if m == "control" else 21000,
-            )
-        if s in CORE:
-            for m, k in VAR.items():
-                if (
-                    s != "room"
-                    and m in ("standard", "no_rms")
-                    and (s, 42, m) in reuse
-                    and (s, 42, "DRGS") in reuse
-                ):
-                    for arm in ("DRGS", m):
-                        add(5, "B06", "replay", s, 42, arm, 0, reuse[s, 42, arm])
-                else:
-                    add(
-                        8,
-                        "B06",
-                        "dev",
-                        s,
-                        42,
-                        m,
-                        21000 - k,
-                        deps=[task("dev", s, 42, "DRGS")] if k else [],
-                    )
-        for m in EXT:
-            t = add(
-                6 if s == "room" else 7,
-                "B02 B05" if m == "FastGS" else "B03 B05",
-                "official",
-                s,
-                42,
-                m,
-                30000,
-            )
-            if m == "Graphdeco" and s in MESH:
-                add(7, "B01", "mesh", s, 42, m, 0, deps=[t])
-        for i in (43, 44, 45):
-            if s in ("room", "kitchen", "flowers"):
-                for m in ("control", "DRGS"):
-                    add(9, "B07", "dev", s, i, m, 30000 if m == "control" else 21000)
-            if s in ("bicycle", "garden"):
-                fork = reuse.get((s, i, "fork"))
-                ref = reuse.get((s, i, "DRGS")) if fork else None
-                base = reuse.get((s, i, "control"))
-                add(5, "B05 B07", "dev", s, i, "control", 0 if base else 30000, base)
-                t = add(
-                    5,
-                    "B05 B06 B07",
-                    "dev",
-                    s,
-                    i,
-                    "DRGS",
-                    0 if ref else (6000 if fork else 21000),
-                    ref or fork,
-                )
-                add(5, "B05 B06", "dev", s, i, "standard", 6000, fork, [t])
-    return dict(sorted(jobs.items(), key=lambda kv: kv[1]["phase"]))
+    for scene in SCENES:
+        phase = 0 if scene == "room" else 1 if scene in MESH else 6
+        for method in ("DRGS", *EXT):
+            name = task("official", scene, 42, method)
+            if method == "DRGS":
+                benchmark = "B01 B02 B03 B05" if scene in MESH else "B02 B03 B05"
+                stage = phase
+            else:
+                benchmark = "B02 B05" if method == "FastGS" else "B03 B05"
+                stage = 6 if scene == "room" else 7
+            jobs[name] = {
+                "task": name,
+                "phase": stage,
+                "benchmark": benchmark,
+                "protocol": "official",
+                "scene": scene,
+                "seed": 42,
+                "method": method,
+                "new_updates": 21000 if method == "DRGS" else 30000,
+                "source": None,
+                "deps": [],
+                "device": PIN["jobs"][scene]["device"],
+            }
+    return dict(sorted(jobs.items(), key=lambda item: item[1]["phase"]))
 
 
 def sealed(p, stamp=None, full=True):

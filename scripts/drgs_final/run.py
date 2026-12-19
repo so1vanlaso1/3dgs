@@ -26,7 +26,6 @@ from core import (
     PY,
     ROOT,
     SCENES,
-    VAR,
     capture,
     digest,
     directory,
@@ -58,7 +57,6 @@ def cli():
             "register",
             "run",
             "evaluate",
-            "mesh",
             "aggregate",
             "archive",
             "verify",
@@ -66,35 +64,29 @@ def cli():
             "tables",
         ),
     )
-    p.add_argument("--benchmark", choices=[f"B0{i}" for i in range(1, 8)])
+    p.add_argument("--benchmark", choices=["B02", "B03", "B05"])
     p.add_argument("--scene", choices=SCENES)
-    p.add_argument("--seed", type=int, choices=range(42, 46))
-    p.add_argument("--method", choices=["DRGS", "control", *EXT, *VAR])
+    p.add_argument("--seed", type=int, choices=[42])
+    p.add_argument("--method", choices=["DRGS", *EXT])
     return p.parse_args()
 
 
+def official_jobs(registered):
+    expected = scheduled()
+    for name, job in expected.items():
+        need(registered.get(name) == job, "registered job mismatch " + name)
+    return expected
+
+
 def select(jobs, args):
-    chosen = set()
-
-    def include(t):
-        if t in chosen:
-            return
-        chosen.add(t)
-        if args.action == "run":
-            for d in jobs[t]["deps"]:
-                include(d)
-
-    for name, j in jobs.items():
-        if args.action == "mesh" and j["protocol"] != "mesh":
-            continue
-        if args.action == "evaluate" and j["protocol"] == "mesh":
-            continue
-        if args.benchmark and args.benchmark not in j["benchmark"].split():
-            continue
-        if all(getattr(args, k) in (None, j[k]) for k in ("scene", "method", "seed")):
-            include(name)
+    chosen = {
+        name: j
+        for name, j in official_jobs(jobs).items()
+        if (not args.benchmark or args.benchmark in j["benchmark"].split())
+        and all(getattr(args, k) in (None, j[k]) for k in ("scene", "method", "seed"))
+    }
     need(chosen, "no jobs match filters")
-    return {n: j for n, j in jobs.items() if n in chosen}
+    return chosen
 
 
 @contextlib.contextmanager
@@ -111,6 +103,9 @@ ORIGINAL = "673aa8fec2bc1049cbe5f218736d276890e85210"
 
 
 SHARED = "ebc048fd335d5d6e138cc4ccabd4f04ffa47418e"
+
+
+RENDERER = "6455c247a216814be01c2cbe497975dd9fa181d4"
 
 
 def upgrade_patch(name, before, after):
@@ -151,22 +146,29 @@ def upgrade_patch(name, before, after):
 
 def shared_upgrade(obj, revision):
     need(
-        obj["revision"] in (ORIGINAL, SHARED)
-        and capture("git", "rev-parse", "HEAD^") == SHARED,
+        obj["revision"] in (ORIGINAL, SHARED, RENDERER)
+        and capture("git", "rev-parse", "HEAD^") == RENDERER,
         "checkout changed, use registered revision",
     )
-    paths = set(capture("git", "diff", "--name-only", SHARED, revision).splitlines())
+    paths = set(capture("git", "diff", "--name-only", RENDERER, revision).splitlines())
     need(
-        "scripts/drgs_final/environment.py" in paths
+        "scripts/drgs_final/internal.py" in paths
         and paths
         <= {
             "docs/EXPERIMENT_LOG.md",
             "scripts/drgs_final/run.py",
-            "scripts/drgs_final/environment.py",
+            "scripts/drgs_final/internal.py",
             "scripts/drgs_final/test_final.py",
             "scripts/drgs_final/README.md",
+            "scripts/drgs_final/launch.sh",
+            "scripts/drgs_final/stop.py",
+            "scripts/drgs_final/core.py",
+            "scripts/drgs_final/worker.py",
+            "scripts/drgs_final/scoring.py",
+            "scripts/drgs_final/report.py",
+            "scripts/drgs_final/export.py",
         },
-        "unexpected changes in shared GPU upgrade",
+        "unexpected changes in checkpoint upgrade",
     )
     need(
         sha(OUT / "source.zip") == obj["source"]
@@ -176,7 +178,9 @@ def shared_upgrade(obj, revision):
     )
     if obj["revision"] == ORIGINAL:
         upgrade_patch("shared", ORIGINAL, SHARED)
-    upgrade_patch("renderer", SHARED, revision)
+    if obj["revision"] != RENDERER:
+        upgrade_patch("renderer", SHARED, RENDERER)
+    upgrade_patch("official42", RENDERER, revision)
 
 
 def register(args):
@@ -317,28 +321,15 @@ def runner(args, reg, subset, lanes, failures, blocked):
         if done(t):
             return
         s, m = job["scene"], job["method"]
-        need(s not in blocked and m not in blocked, (s, m, "unavailable"))
-        if job["protocol"] == "mesh":
-            need("mesh" not in blocked, "mesh environment unavailable")
-            parent = alljobs[job["deps"][0]]
-            need(completed(parent, "fit"), "missing mesh parent")
-            if s != "room" and task("mesh", "room", 42, m) in subset:
-                need(done(task("mesh", "room", 42, m)), "Room mesh pilot")
-            run_stage(job, "mesh", env)
-            return
+        need(s not in blocked, (s, "unavailable"))
         if args.action == "run" and not completed(job, "fit", False):
+            need(m not in blocked, (m, "unavailable"))
             for dep in job["deps"]:
                 need(completed(alljobs[dep], "fit"), dep)
-            if job["protocol"] == "official" and s != "room":
+            if s != "room":
                 pilot = task("official", "room", 42, m)
-                if pilot in subset:
+                if pilot in alljobs and not args.scene:
                     need(done(pilot), "Room external or official pilot")
-            if job["protocol"] == "dev" and job["phase"] in (4, 8, 9):
-                for pilot in SCENES[:3]:
-                    for k in ("DRGS", "control"):
-                        dep = task("dev", pilot, 42, k)
-                        if dep in subset:
-                            need(done(dep), "missing development pilot " + dep)
             run_stage(job, "fit", env)
         need(completed(job, "fit"), "evaluation requires sealed model")
         run_stage(job, "score", env)
@@ -386,7 +377,7 @@ def runner(args, reg, subset, lanes, failures, blocked):
             )
             list(pool.map(lambda item, phase=phase: lane(item, phase), lanes))
             write(OUT / "failures.json", failures)
-            if phase in (0, 3):
+            if phase == 0:
                 sample = []
                 for t, j in subset.items():
                     if j["phase"] <= phase and j["protocol"] != "mesh" and done(t):
@@ -428,10 +419,30 @@ def package():
     if console.is_file():
         shutil.copyfile(console, OUT / "console.log")
     print("Packaging ZIP64", target, flush=True)
+    allowed = set(scheduled())
+
+    def in_scope(path):
+        parts = path.relative_to(OUT).parts
+        if parts[0] == "runs":
+            return "/".join(parts[1:5]) in allowed
+        if parts[0] == "tables":
+            return parts[-1].startswith(("ch3_", "ch4_", "ch5_")) and parts[-1] not in (
+                "ch5_equal.tex",
+                "ch5_development.tex",
+            )
+        return parts[0] not in {
+            "pilot_3.json",
+            "benchmark_ablation.csv",
+            "benchmark_robustness.csv",
+            "benchmark_mesh.csv",
+            "benchmark_seed_summary.csv",
+        }
+
     files = sorted(
         p
         for p in OUT.rglob("*")
-        if p.is_file()
+        if in_scope(p)
+        and p.is_file()
         and not p.is_symlink()
         and p != OUT / "SHA256SUMS"
         and "interrupted" not in p.relative_to(OUT).parts
@@ -478,9 +489,40 @@ def execute(args):
     reg = register(args)
     if args.action in ("inventory", "register"):
         return
-    jobs = reg["jobs"]
+    jobs = official_jobs(reg["jobs"])
+    reg = dict(reg, jobs=jobs, workload=inventory.estimate(jobs))
     subset = select(jobs, args)
-    if args.action in ("run", "preflight", "evaluate", "mesh"):
+    if args.action == "run":
+        print(
+            "Checking official seed 42 results for DRGS, FastGS and Graphdeco",
+            flush=True,
+        )
+        for stale in ("fatal.txt", "bootstrap_error.txt"):
+            preserve(OUT / stale)
+        pending = {}
+        for name, j in subset.items():
+            fit = completed(j, "fit")
+            score = completed(j, "score")
+            need(fit or not score, "score without a sealed fit " + name)
+            if not (fit and score):
+                pending[name] = j
+            print(
+                "Reuse" if fit and score else "Score only" if fit else "Fit and score",
+                name,
+                flush=True,
+            )
+        write(
+            OUT / "run_scope.json",
+            {
+                "seed": 42,
+                "methods": ["DRGS", *EXT],
+                "protocol": "official",
+                "selected": list(subset),
+                "pending_at_start": list(pending),
+            },
+        )
+        subset = pending
+    if args.action in ("run", "preflight", "evaluate") and subset:
         start = time.monotonic()
         setup.command(
             PY,
@@ -506,36 +548,33 @@ def execute(args):
                 quality.cpus(),
             )
         )
-        for kind, fn in [
-            ("mesh", setup.blender),
-            *((name, lambda n=name: setup.build(n)) for name in EXT),
-        ]:
-            if kind == "mesh" and not any(
-                j["protocol"] == "mesh" for j in subset.values()
-            ):
-                continue
-            if kind != "mesh" and (
-                args.action in ("evaluate", "mesh")
-                or not any(j["method"] == kind for j in subset.values())
+        for kind in EXT:
+            if args.action == "evaluate" or not any(
+                j["method"] == kind and not completed(j, "fit", False)
+                for j in subset.values()
             ):
                 continue
             try:
-                fn()
+                setup.build(kind)
             except Exception:  # noqa: BLE001 - preserve independent results and diagnostics
                 failures[kind] = traceback.format_exc()
                 print(failures[kind], flush=True)
                 blocked.add(kind)
-        setup.command(
-            PY,
-            "-m",
-            "unittest",
-            "discover",
-            "-s",
-            HERE,
-            "-p",
-            "test_*.py",
-            env=dict(os.environ, DRGS_SKIP_MESH=str(int("mesh" in blocked))),
-        )
+        print("Running synthetic tests. See preflight_tests.log", flush=True)
+        with (OUT / "preflight_tests.log").open("w") as tests:
+            setup.command(
+                PY,
+                "-m",
+                "unittest",
+                "discover",
+                "-s",
+                HERE,
+                "-p",
+                "test_*.py",
+                env=dict(os.environ, DRGS_SKIP_MESH="1"),
+                stdout=tests,
+                stderr=subprocess.STDOUT,
+            )
         for _, env in lanes:
             setup.command(PY, HERE / "worker.py", "smoke", "-", env=env)
         write(
@@ -554,20 +593,25 @@ def execute(args):
             flush=True,
         )
         runner(args, reg, subset, lanes, failures, blocked)
-    else:
-        failures = (
-            load(OUT / "failures.json") if (OUT / "failures.json").exists() else {}
-        )
+    elif args.action != "run" and (OUT / "failures.json").exists():
+        failures = {
+            k: v
+            for k, v in load(OUT / "failures.json").items()
+            if k in jobs or k in EXT or k.startswith("dataset/")
+        }
     for t, j in jobs.items():
-        for mode in ["mesh"] if j["protocol"] == "mesh" else ["fit", "score"]:
+        for mode in ("fit", "score"):
             try:
-                completed(j, mode)
+                if not completed(j, mode) and args.action == "run" and t in subset:
+                    failures.setdefault(t, "Missing " + mode)
             except Exception:  # noqa: BLE001 - preserve independent results and diagnostics
                 failures[t] = traceback.format_exc()
     write(OUT / "failures.json", failures)
     if args.action != "verify":
         import report
 
+        preserve(OUT / "figures")
+        preserve(OUT / "tables")
         report.generate(reg, failures)
     return failures
 

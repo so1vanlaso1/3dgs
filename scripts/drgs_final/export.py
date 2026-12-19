@@ -75,12 +75,11 @@ def tables(main, result, agg, pairs, mesh, robust, reg):
         ],
         "ch4_protocol": [
             ("Official", "Every eighth starting at zero"),
-            ("Development", "Every eighth remaining training image"),
             ("PNG", "RGB8 divided by 255 once"),
             ("LPIPS", "Graphdeco 0.1 VGG and Alex"),
         ],
         "ch4_controls": [
-            ("Project control", "modified 30000 updates"),
+            ("Seed", "42"),
             ("FastGS", "base scene-specific stock recipe"),
             ("Graphdeco", "default optimizer 30000 iterations"),
             ("DRGS", "21000 updates with calibrated EMA"),

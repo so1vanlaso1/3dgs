@@ -195,7 +195,7 @@ def conditions(job, detail):
 
         need(policy["decision"] == decide(policy["scores"]), "calibration decision")
         near = planes(band)[policy["decision"]["source"]]
-        if m == "DRGS":
+        if m == "DRGS" and job.get("protocol") != "official":
             yield states[-1], "nominal", band
         yield states[-1], "deployment", near
 

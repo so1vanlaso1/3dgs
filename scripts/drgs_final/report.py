@@ -6,7 +6,6 @@ from statistics import mean, median, stdev
 import inventory
 from core import (
     EXT,
-    MESH,
     METRICS,
     OUT,
     PIN,
@@ -140,6 +139,8 @@ def collect(reg, failures):
             },
         )
         for v in load(root / "score/scores.json"):
+            if j["protocol"] == "official" and v["condition"] == "nominal":
+                continue
             values = v.pop("views")
             primary = v["condition"] == (
                 "native" if j["method"] in ("control", *EXT) else "deployment"
@@ -431,6 +432,7 @@ def generate(reg, failures):
         need(len({v["cameras"] for v in g}) == 1, "mesh camera mismatch")
     history = inventory.history()
     summary = {
+        "scope": "Official seed 42, full DualRangeGS, base FastGS and Graphdeco 3DGS across nine scenes",
         "history": history,
         "counts": dict(Counter(x["status"] for x in runs)),
         "failures": list(failures),
@@ -445,7 +447,9 @@ def generate(reg, failures):
             "verified": sum(x["edit_passed"] for x in meshes),
             "conditions": len(meshes),
         },
-        "complete": all(x["status"] == "complete" for x in runs) and not failures,
+        "complete": len(runs) == 27
+        and all(x["status"] == "complete" for x in runs)
+        and not failures,
     }
     write(OUT / "benchmark_summary.json", summary)
     narrative(summary, pairs, meshes, stats, main)
@@ -457,28 +461,20 @@ def generate(reg, failures):
 
 
 def narrative(summary, pairs, meshes, stats, main):
-    h = summary["history"]
     lines = [
-        "# DualRangeGS | final scientific verification",
+        "# DualRangeGS | official comparison",
         "",
-        f"Completion counts by task are {summary['counts']}. See benchmark_runs.csv for missing and failed tasks. Reused endpoints are listed in benchmark_summary.json. A missing contrast is unverified.",
+        summary["scope"],
         "",
-        "## Existing evidence",
-        f"The nine original development scenes passed the strict quality comparisons, with {h['speed']:.4f}× aggregate acceleration against the modified 30K project control. Five of six additional pairs passed. Bicycle 44 failed. The archived official means were {h['official']}. Earlier reports exposed these scenes. These runs verify one retained method without reopening selection.",
+        f"Completion counts by task are {summary['counts']}. See benchmark_runs.csv for missing and failed tasks.",
+        "",
+        "The comparison uses a single seed. Earlier work exposed these official views during development. Results are descriptive.",
         "",
         "## Measured contrasts",
-        "Positive PSNR and SSIM differences and negative LPIPS differences favor DRGS. Each comparison below uses benchmark_paired.csv, with configuration hashes, absolute metrics and checkpoint paths in benchmark_per_scene.csv. The common-time comparison uses the last live state before a shared measured budget. It does not estimate continuous time to quality.",
+        "Positive PSNR and SSIM differences and negative LPIPS differences favor DualRangeGS. See benchmark_paired.csv and benchmark_per_scene.csv.",
         "",
     ]
-    for c in (
-        *EXT,
-        "control",
-        "equal_live",
-        "equal_deployed",
-        "common_time",
-        *VAR,
-        "near",
-    ):
+    for c in EXT:
         g = [
             x
             for x in pairs
@@ -549,43 +545,7 @@ def narrative(summary, pairs, meshes, stats, main):
             )
     lines += [
         "",
-        "## Replication and editing",
-        f"Strict quality passes {summary['robustness']['passed']}/{summary['robustness']['total']} in the returned pairs. The original Bicycle 44 result remains a failure regardless of replay. See benchmark_robustness.csv for all nine checks and benchmark_statistics.csv for signed changes, dispersion, medians and worst effects. Three seeds per additional scene do not support confident population inference.",
-        "",
-    ]
-    for c in ("matched", "deployed"):
-        for s in MESH:
-            arms = {
-                r["method"]: r
-                for r in meshes
-                if r["condition"] == c and r["scene"] == s
-            }
-            if not {"DRGS", "control"} <= arms.keys():
-                lines.append(f"- {s} {c} — comparison unverified.")
-                continue
-            a, b = arms["DRGS"], arms["control"]
-            dif = [
-                a[k] - b[k]
-                for k in ("clean_components", "clean_boundary", "clean_nonmanifold")
-            ]
-            label = (
-                "mixed"
-                if min(dif) < 0 < max(dif)
-                else "no increase"
-                if max(dif) <= 0
-                else "higher defect counts"
-            )
-            lines.append(
-                f"- {s} {c} — DRGS edit persisted {a['edit_passed']}, control {b['edit_passed']}. Clean components, boundary and nonmanifold edge count changes {dif} ({label}). See benchmark_mesh.csv and reopen.json."
-            )
-    lines += [
-        "",
         "## Interpretation limits",
-        "The full framework combines inherited Gaussian rasterization, adaptive density control, fused optimization, perceptual features and TSDF. The isolated standard-range contrast tests alternating feature inputs only. Mixed components do not establish novelty. The no-feature fork starts before the first feature call. The paired SH contrast also changes its optimizer clock and rate multiplier. Fused Adam timing includes measured implementation overhead. Earlier opacity-reset and growth data in history/stage2_comparisons.csv are supporting history only. No late-density causal claim for final DRGS follows.",
-        "",
-        "Trainers retain their own normalization, renderers, image processing, iteration semantics and sampling policies. Compare method time with end-to-end worker time. Combined external decode and transfer are nested in initialization. Missing component clocks are unknown. Shared GPU use is allowed. Sampled concurrent processes or unavailable telemetry exclude training speedups. Raw durations and FPS can reflect contention. A single execution cannot establish a timing distribution. LPIPS is a learned proxy. Expected-depth and ray comparisons measure internal consistency. Inspect the fixed rays and failed edits manually for semantic correspondence. No independent physical geometry reference is available.",
-        "",
-        "## Manuscript insertion",
-        "Use ch3 tables for design, ch4 for protocol and hardware, ch5 for reconstruction and timing, ch6 for controlled changes and seed outcomes and ch7 for extraction and edits. Include unsuccessful examples and separate named controls from the sole proposed method. Figures use fixed first and middle cameras or explicitly labelled extrema. All underlying images are included.",
+        "Each method uses its own training schedule and sampling. Raw duration and FPS can reflect contention. Matched timing excludes concurrent GPU compute processes and unavailable telemetry. A single run gives limited evidence about variability.",
     ]
     write(OUT / "FINAL_BENCHMARK_REPORT.md", "\n".join(lines) + "\n")

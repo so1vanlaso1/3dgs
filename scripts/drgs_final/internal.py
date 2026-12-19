@@ -389,10 +389,12 @@ def train(job, p, r, ident):
                     folder = Path(source["path"])
                     rec = source["record"]
                 else:
-                    ref = directory(task("dev", s, i, "DRGS"))
+                    ref = directory(task("dev", s, i, "DRGS")) / "fit"
                     folder = ref / ("shared" if start == 12000 else str(start))
-                    rec = load(
-                        folder / ("trained.json" if start == 12000 else "fork.json")
+                    rec = (
+                        o.m.receipt(folder)
+                        if start == 12000
+                        else load(folder / "fork.json")
                     )
                 load_pair(r, rec, ident)
                 detail["prefix_s"] = rec["seconds"]

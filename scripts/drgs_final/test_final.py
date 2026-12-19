@@ -21,11 +21,11 @@ import scoring
 import torch
 from core import (
     CACHE,
-    MESH,
     METRICS,
     PIN,
     ROOT,
     SCENES,
+    VAR,
     digest,
     directory,
     load,
@@ -114,8 +114,8 @@ class Final(unittest.TestCase):
                 run,
                 "capture",
                 side_effect=[
-                    run.SHARED,
-                    "scripts/drgs_final/environment.py\nscripts/drgs_final/internal.py",
+                    run.RENDERER,
+                    "scripts/drgs_final/internal.py\nscripts/drgs_final/environment.py",
                 ],
             ),
             self.assertRaisesRegex(ValueError, "unexpected changes"),
@@ -154,43 +154,78 @@ class Final(unittest.TestCase):
         )
 
     def test_plan(self):
-        jobs = scheduled({})
-        self.assertEqual(inventory.estimate(jobs)["new_updates"], 2454000)
-        self.assertEqual(sum(j["protocol"] == "official" for j in jobs.values()), 36)
+        jobs = scheduled()
+        self.assertEqual(len(jobs), 27)
+        self.assertEqual(inventory.estimate(jobs)["new_updates"], 729000)
+        self.assertEqual({j["phase"] for j in jobs.values()}, {0, 1, 6, 7})
+        self.assertEqual({j["seed"] for j in jobs.values()}, {42})
         self.assertEqual(len({j["device"] for j in jobs.values()}), 2)
-        for j in jobs.values():
-            for dep in j["deps"]:
-                self.assertLessEqual(jobs[dep]["phase"], j["phase"])
-                self.assertEqual(j["device"], jobs[dep]["device"])
-        self.assertEqual(
-            [
-                j["scene"]
-                for j in jobs.values()
-                if j["protocol"] == "mesh" and j["method"] == "DRGS"
-            ],
-            list(MESH),
+        old = {**jobs, "dev/room/45/DRGS": {}, "dev/bicycle/42/no_rms": {}}
+        args = SimpleNamespace(
+            action="run", benchmark=None, method=None, seed=None, scene=None
         )
-        reuse = {
-            (s, i, m): {"archive": True}
-            for s in ("bicycle", "garden")
-            for i in range(42, 46)
-            for m in ("fork", "control", "DRGS", "no_rms", "standard")
-        }
-        self.assertEqual(inventory.estimate(scheduled(reuse))["new_updates"], 2124000)
-        self.assertEqual(
-            len(
-                run.select(
-                    jobs,
-                    SimpleNamespace(
-                        action="mesh",
-                        benchmark=None,
-                        method=None,
-                        seed=None,
-                        scene=None,
-                    ),
+        self.assertEqual(run.select(old, args), jobs)
+        for scene in SCENES:
+            self.assertEqual(
+                {j["method"] for j in jobs.values() if j["scene"] == scene},
+                {"DRGS", "FastGS", "Graphdeco"},
+            )
+
+    def test_partial_resume(self):
+        import core
+
+        with (
+            tempfile.TemporaryDirectory() as d,
+            patch.object(core, "OUT", Path(d)),
+            patch.object(run, "OUT", Path(d)),
+        ):
+            jobs = scheduled()
+            write(Path(d) / "registration.json", {"jobs": jobs})
+            subset = {name: job for name, job in jobs.items() if job["scene"] == "room"}
+
+            def finish(job, mode, env):
+                stage = directory(job["task"]) / mode
+                write(
+                    stage / (mode + ".json"),
+                    {"training_s": 1, "updates": 1, "peak_bytes": 1},
                 )
-            ),
-            9,
+                seal(stage, run.stage_key(job, mode))
+
+            finish(subset["official/room/42/DRGS"], "fit", {})
+            finish(subset["official/room/42/DRGS"], "score", {})
+            finish(subset["official/room/42/FastGS"], "fit", {})
+            failures = {}
+            with patch.object(run, "run_stage", side_effect=finish) as start:
+                run.runner(
+                    SimpleNamespace(action="run", scene=None),
+                    {"jobs": jobs},
+                    subset,
+                    [(["room"], {}), ([], {})],
+                    failures,
+                    set(),
+                )
+            self.assertEqual(failures, {})
+            self.assertEqual(
+                [
+                    (call.args[0]["method"], call.args[1])
+                    for call in start.call_args_list
+                ],
+                [("FastGS", "score"), ("Graphdeco", "fit"), ("Graphdeco", "score")],
+            )
+
+    def test_stop_targets(self):
+        import stop
+
+        log = stop.RESULTS / "drgs_recovery.log"
+        self.assertEqual(stop.identify(["bash", "-c", stop.RETRY], log), "queue")
+        self.assertEqual(stop.identify(stop.RETRY.split(), log), "queue")
+        self.assertIsNone(
+            stop.identify(["bash", "-c", stop.RETRY], log.parent / "other.log")
+        )
+        self.assertIsNone(stop.identify(["python", "-u", "/other/run.py", "run"], log))
+        self.assertEqual(
+            stop.identify(["python", "-u", "scripts/drgs_final/run.py", "run"], log),
+            "runner",
         )
 
     def test_control_trajectory(self):
@@ -228,7 +263,12 @@ class Final(unittest.TestCase):
                 "max_memory_allocated",
             ):
                 stack.enter_context(patch.object(torch.cuda, name, lambda: 0))
-            job = scheduled({})["dev/room/42/control"]
+            job = dict(
+                scheduled()["official/room/42/DRGS"],
+                protocol="dev",
+                method="control",
+                new_updates=30000,
+            )
             rec = internal.train(job, Path(d), r, {})
             self.assertEqual(
                 [s["updates"] for s in rec["states"]], list(range(3000, 30001, 3000))
@@ -317,7 +357,9 @@ class Final(unittest.TestCase):
                     {"quality_4m_triton": types.SimpleNamespace(update=None)},
                 )
             )
-            ctx.enter_context(patch.object(g, "directory", lambda t: Path(d) / t))
+            import core
+
+            ctx.enter_context(patch.object(core, "OUT", Path(d)))
             for name in (
                 "synchronize",
                 "reset_peak_memory_stats",
@@ -356,8 +398,14 @@ class Final(unittest.TestCase):
                 "single_sh",
                 "fused",
             ):
-                job = scheduled({})["dev/room/42/" + m]
-                folder = g.directory(job["task"])
+                job = dict(
+                    scheduled()["official/room/42/DRGS"],
+                    task="dev/room/42/" + m,
+                    protocol="dev",
+                    method=m,
+                    new_updates=21000 - VAR.get(m, 0),
+                )
+                folder = g.directory(job["task"]) / "fit"
                 folder.mkdir(parents=True)
                 result = g.train(job, folder, r, ident)
                 self.assertEqual(
@@ -367,6 +415,16 @@ class Final(unittest.TestCase):
                 if m == "DRGS":
                     h = result["fork15"]
                     self.assertEqual(len(result["states"]), 8)
+                    for checkpoint in (
+                        "shared/trained.json",
+                        "14000/fork.json",
+                        "15000/fork.json",
+                    ):
+                        self.assertTrue(
+                            (
+                                Path(d) / "runs/dev/room/42/DRGS/fit" / checkpoint
+                            ).is_file()
+                        )
                 if m in ("standard", "no_rms"):
                     self.assertEqual(result["fork15"], h)
 
@@ -473,7 +531,7 @@ class Final(unittest.TestCase):
             write(out / "registration.sha256", sha(out / "registration.json"))
             write(out / "environment.json", {"torch": "fixture"})
             for s, count, metric in [("room", 2, 30), ("garden", 3, 20)]:
-                for m in ("DRGS", "control"):
+                for m in ("DRGS", "FastGS", "Graphdeco"):
                     j = jobs[task("official", s, 42, m)]
                     root = directory(j["task"])
                     state = {
@@ -545,9 +603,12 @@ class Final(unittest.TestCase):
             )
             self.assertFalse(load(out / "benchmark_summary.json")["complete"])
             self.assertTrue((out / "figures/06_training.pdf").is_file())
+            write(out / "runs/dev/room/45/DRGS/fit/old.pt", "exclude")
             run.package()
             with zipfile.ZipFile(out.parent / "fixture_review.zip") as z:
                 self.assertIn("SHA256SUMS", z.namelist())
+                self.assertNotIn("runs/dev/room/45/DRGS/fit/old.pt", z.namelist())
+                self.assertIn("runs/official/room/42/DRGS/fit/x.pt", z.namelist())
                 self.assertIsNone(z.testzip())
 
     def test_modes(self):
