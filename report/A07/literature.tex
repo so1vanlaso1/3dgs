@@ -1,0 +1,47 @@
+\section{Background and related research}
+\subsection{From photographs to novel views}
+NeRF represents a scene by a function of position and viewing direction \cite{nerf}. To synthesize a pixel, the renderer samples points along its ray and combines their predicted colors according to density and visibility. This construction explains why a model can learn a plausible view without an explicit surface mesh. It also places repeated function evaluations along millions of rays in the rendering path.
+
+Mip-NeRF 360 extends this line of work to unbounded scenes \cite{mip}. Its benchmark includes indoor views where near geometry fills much of the image and outdoor views where background structure extends far beyond the main object. A07 uses the same nine scene identities so that any proposed rule has to work across both conditions.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{bicycle12.png}
+\caption[Outdoor view synthesis on Bicycle]{Reference and C3 prediction for Bicycle, camera \_DSC8776.JPG. The model must represent the bicycle, foreground grass and more distant vegetation in the same view.}
+\end{figure}
+
+Kerbl and colleagues introduced 3D Gaussian Splatting as an explicit representation with a differentiable rasterizer \cite{gs}. A camera sees a collection of projected footprints. Their overlap determines which parts of the image can be changed by one parameter update. This coupling is central to A07. A controller can select a small patch, yet updating the Gaussians visible there also changes other patches and other camera views.
+
+\topic{Population, visibility and optimization cost}
+For a three-dimensional point $x$, write the spatial response of Gaussian $i$ with center $\mu_i$ and positive definite covariance $\Sigma_i$ as
+\[
+ G_i(x)=\exp\left[-\tfrac12(x-\mu_i)^\top\Sigma_i^{-1}(x-\mu_i)\right].
+\]
+Rotation and scale determine how the response stretches through space. After projection, opacity and the two-dimensional footprint give a pixel weight $\alpha_i(p)$. For visible primitives in front-to-back order the accumulated color, omitting background, is
+\[
+ C(p)=\sum_i c_i(\mathbf d)\,\alpha_i(p)\prod_{j<i}\left(1-\alpha_j(p)\right).
+\]
+The product measures how much light from a deeper primitive can reach the pixel. Reducing the opacity of a foreground primitive changes the contribution of every primitive behind it. Consequently, a reset can disturb a region even if none of its centers moves.
+
+\textbf{Densification.} A large primitive can cover many pixels with conflicting residuals. Signed positional gradients can cancel. AbsGS studies this cancellation and the role of absolute gradient information in recovering detail \cite{abs}. A07 retains absolute-gradient growth early, when it can create useful capacity, and tests whether the same intervention remains useful late in training.
+
+\textbf{Resource control.} FastGS uses consistency across views to guide the allocation and removal of primitives \cite{fast}. Its base and Big configurations provide two distinct reference points. The smaller representation is particularly relevant under a storage constraint. The higher-capacity configuration tests how much of the quality gap remains when the reference also has a large population.
+
+Final population alone cannot determine training cost. A primitive created early participates in many more updates than one created near the end. Two models with the same count may also have different projected footprint sizes. A07 therefore measures elapsed method time, population and rendering throughput separately.
+
+\topic{What counts as an improvement?}
+Let $I$ and $\widehat I$ be the target and prediction on the unit RGB scale, with $N$ scalar channel values. The mean squared error $m$ and peak signal-to-noise ratio are
+\[
+ m=N^{-1}\sum_{j=1}^N(\widehat I_j-I_j)^2,\qquad
+ \operatorname{PSNR}=-10\log_{10}m.
+\]
+A gain of 0.2 dB corresponds to a multiplicative MSE ratio of approximately 0.955 for a single comparison. A mean of per-image decibels therefore describes a geometric relationship between errors. Pooling pixels before taking the logarithm would answer a different question.
+
+Wang and colleagues introduced SSIM to measure local luminance, contrast and structural agreement \cite{ssim}. A narrow edge shifted by a pixel can alter local covariance while changing very little of the global error. Zhang and colleagues showed that distances between learned features can help assess perceptual similarity \cite{lpips}. Here the evaluator uses VGG features. The training procedure also uses VGG, so a gain in LPIPS merits a check against the two other metrics.
+
+\matrixbox{How prior work informs the experimental design}{P{3.5cm}YY}{Research problem & Prior approach & A07 test}{
+Scene representation & NeRF and Mip-NeRF 360 model radiance along rays \cite{nerf,mip}. & Evaluate unseen views of both bounded interiors and open scenes.\\
+Primitive growth & 3DGS and AbsGS adapt spatial capacity \cite{gs,abs}. & Switch late growth and opacity resets independently.\\
+Training efficiency & FastGS controls population through multi-view evidence \cite{fast}. & Measure quality beside population and local method time.\\
+Visual agreement & SSIM and LPIPS capture different aspects of image similarity \cite{ssim,lpips}. & Reject a candidate if any required metric regresses.}
+
+These studies motivate three interventions worth separating experimentally. A07 can change the representation, change the observations given to the optimizer, or change the loss used on the same observations.

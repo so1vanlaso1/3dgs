@@ -1,0 +1,10 @@
+scene,group,fit,test,timing,gpu
+bicycle,outdoor,169,25,False,4dd13a4f
+bonsai,indoor,255,37,True,5183d181
+counter,indoor,210,30,True,5183d181
+flowers,outdoor,151,22,True,5183d181
+garden,outdoor,161,24,True,5183d181
+kitchen,indoor,244,35,True,5183d181
+room,indoor,272,39,False,4dd13a4f
+stump,outdoor,109,16,False,4dd13a4f
+treehill,outdoor,123,18,False,4dd13a4f

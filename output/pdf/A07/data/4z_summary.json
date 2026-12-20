@@ -1,0 +1,218 @@
+{
+  "stage": "4Z",
+  "development_only": true,
+  "primary": "F_combined",
+  "primary_passed": false,
+  "strict_all_five": [],
+  "arms": {
+    "A175": {
+      "passes": 1,
+      "quality_misses": [
+        "counter",
+        "flowers",
+        "bicycle",
+        "garden"
+      ],
+      "speed_misses": [],
+      "min_speedup": 2.0975823501848514,
+      "speedup": 2.3025665637549775,
+      "original_psnr": 26.166810162541644,
+      "original_ssim": 0.8160987104624997,
+      "original_lpips_vgg": 0.2555652355148178,
+      "png_psnr": 26.16316266733919,
+      "png_ssim": 0.8178928177445287,
+      "png_lpips_vgg": 0.21272680530300672
+    },
+    "A180": {
+      "passes": 2,
+      "quality_misses": [
+        "counter",
+        "flowers",
+        "garden"
+      ],
+      "speed_misses": [],
+      "min_speedup": 2.0172010969461085,
+      "speedup": 2.2226539432743837,
+      "original_psnr": 26.174992772632695,
+      "original_ssim": 0.816352224210889,
+      "original_lpips_vgg": 0.25495576886412324,
+      "png_psnr": 26.17133642678315,
+      "png_ssim": 0.8181446612155884,
+      "png_lpips_vgg": 0.21212988560546578
+    },
+    "A190": {
+      "passes": 3,
+      "quality_misses": [
+        "counter",
+        "flowers"
+      ],
+      "speed_misses": [
+        "counter"
+      ],
+      "min_speedup": 1.9164047030054614,
+      "speedup": 2.096033202648786,
+      "original_psnr": 26.198165838110192,
+      "original_ssim": 0.8167295746880986,
+      "original_lpips_vgg": 0.25382484888953066,
+      "png_psnr": 26.19449879169669,
+      "png_ssim": 0.8185214628262403,
+      "png_lpips_vgg": 0.21117590775213535
+    },
+    "B_freeze": {
+      "passes": 1,
+      "quality_misses": [
+        "counter",
+        "flowers",
+        "bicycle",
+        "garden"
+      ],
+      "speed_misses": [],
+      "min_speedup": 2.0273227224883903,
+      "speedup": 2.2426862161634946,
+      "original_psnr": 26.098914798062765,
+      "original_ssim": 0.8142614744950596,
+      "original_lpips_vgg": 0.25754078510004114,
+      "png_psnr": 26.095323894459135,
+      "png_ssim": 0.8160649479907393,
+      "png_lpips_vgg": 0.2143834642694966
+    },
+    "C_color": {
+      "passes": 1,
+      "quality_misses": [
+        "counter",
+        "flowers",
+        "bicycle",
+        "garden"
+      ],
+      "speed_misses": [],
+      "min_speedup": 2.0316308851504368,
+      "speedup": 2.240854200963618,
+      "original_psnr": 26.10751182788843,
+      "original_ssim": 0.8142419271420068,
+      "original_lpips_vgg": 0.25753227136316903,
+      "png_psnr": 26.103925164569883,
+      "png_ssim": 0.8160455601118274,
+      "png_lpips_vgg": 0.21436419022208458
+    },
+    "D_png": {
+      "passes": 2,
+      "quality_misses": [
+        "counter",
+        "flowers",
+        "garden"
+      ],
+      "speed_misses": [],
+      "min_speedup": 2.0291479654844555,
+      "speedup": 2.232325952245791,
+      "original_psnr": 26.175672240868806,
+      "original_ssim": 0.8163418057800955,
+      "original_lpips_vgg": 0.2550104192609553,
+      "png_psnr": 26.172012401250328,
+      "png_ssim": 0.8181341880009025,
+      "png_lpips_vgg": 0.21215497208187206
+    },
+    "E_budget": {
+      "passes": 3,
+      "quality_misses": [
+        "counter",
+        "flowers"
+      ],
+      "speed_misses": [],
+      "min_speedup": 2.041634374796327,
+      "speedup": 2.1200036595505027,
+      "original_psnr": 26.18878719153994,
+      "original_ssim": 0.8165782615353323,
+      "original_lpips_vgg": 0.25400366298641686,
+      "png_psnr": 26.1851092189862,
+      "png_ssim": 0.8183682115538641,
+      "png_lpips_vgg": 0.2113129158001571
+    },
+    "F_combined": {
+      "passes": 1,
+      "quality_misses": [
+        "counter",
+        "flowers",
+        "bicycle",
+        "garden"
+      ],
+      "speed_misses": [],
+      "min_speedup": 2.044108139752636,
+      "speedup": 2.127124281502395,
+      "original_psnr": 26.123840996599576,
+      "original_ssim": 0.8151431778667513,
+      "original_lpips_vgg": 0.2561614105473803,
+      "png_psnr": 26.12025908909672,
+      "png_ssim": 0.8169404364112555,
+      "png_lpips_vgg": 0.21318584072251845
+    },
+    "G_fixed": {
+      "passes": 1,
+      "quality_misses": [
+        "counter",
+        "flowers",
+        "bicycle",
+        "garden"
+      ],
+      "speed_misses": [],
+      "min_speedup": 2.0327449954307424,
+      "speedup": 2.2430868757101656,
+      "original_psnr": 26.107373099993012,
+      "original_ssim": 0.8142455749435699,
+      "original_lpips_vgg": 0.2576161954822177,
+      "png_psnr": 26.103791283907785,
+      "png_ssim": 0.8160491784465431,
+      "png_lpips_vgg": 0.21442625950384384
+    },
+    "H_png_budget": {
+      "passes": 3,
+      "quality_misses": [
+        "counter",
+        "flowers"
+      ],
+      "speed_misses": [],
+      "min_speedup": 2.0412817425231036,
+      "speedup": 2.1158458130659814,
+      "original_psnr": 26.18892319953664,
+      "original_ssim": 0.816611992694736,
+      "original_lpips_vgg": 0.2540522890844919,
+      "png_psnr": 26.185242369970712,
+      "png_ssim": 0.8184026491530789,
+      "png_lpips_vgg": 0.21133123808288717
+    },
+    "I_color_budget": {
+      "passes": 1,
+      "quality_misses": [
+        "counter",
+        "flowers",
+        "bicycle",
+        "garden"
+      ],
+      "speed_misses": [],
+      "min_speedup": 2.0356653198911476,
+      "speedup": 2.127305448104608,
+      "original_psnr": 26.125300167910083,
+      "original_ssim": 0.8152272182011943,
+      "original_lpips_vgg": 0.2560140750034921,
+      "png_psnr": 26.121704889963205,
+      "png_ssim": 0.8170235644810095,
+      "png_lpips_vgg": 0.21302887375087712
+    },
+    "J_detail": {
+      "passes": 2,
+      "quality_misses": [
+        "counter",
+        "flowers",
+        "garden"
+      ],
+      "speed_misses": [],
+      "min_speedup": 2.0254539212521645,
+      "speedup": 2.2220929205970235,
+      "original_psnr": 26.17510551569966,
+      "original_ssim": 0.8163317304564227,
+      "original_lpips_vgg": 0.2548310719322581,
+      "png_psnr": 26.17145275627884,
+      "png_ssim": 0.8181242158909428,
+      "png_lpips_vgg": 0.21204575350413218
+    }
+  }
+}

@@ -1,0 +1,52 @@
+\section{Introduction}
+\subsection{Motivation and practical applications}
+\textbf{Project objective.} Improve 3D Gaussian Splatting and combine it with polygon mesh extraction so that a photographed space can be explored from new viewpoints and its objects can be edited in a 3D design tool.
+
+Consider the coffee table in Room. A designer first needs to see how it sits among the chairs. To raise part of its top, the designer also needs a connected surface with vertices that can be selected and moved. A convincing view can hide gaps in that surface.
+
+\subsection{Problem statement}
+The photographs constrain what the table looks like from a handful of positions. A reconstruction must predict its appearance between them, fit within a practical training budget, and supply enough depth information to recover a surface. Each task can fail independently. A blurred edge might leave the table recognizable, while a missing strip of triangles can disconnect its top from a leg.
+
+ Dual-Range Gaussian Splatting (DRGS) improves the reconstruction stage. It alternates two intensity ranges for perceptual supervision. The downstream procedure converts rendered depth into a polygon mesh. Section~\ref{mesh} examines this procedure on an earlier Room reconstruction and identifies the test still needed for DRGS.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{room19.png}
+\caption[An unseen camera in Room]{Room, camera DSCF4819.JPG. The photograph on the left was held out during fitting. DRGS produced the image on the right. The view scores 30.70 dB. The scene mean is 31.88 dB.}
+\end{figure}
+
+The image comparison tests appearance. The design test asks whether the same selected vertices remain displaced after the editor saves and reloads the object.
+
+\topic{Research objectives}
+\textbf{Q1. Can the training schedule be shortened without losing image quality?}
+The experiment compares the 21,000-update DRGS schedule with the 30,000-update baseline on the same scenes, random seeds and assigned devices. The primary objective requires improvements in all three metrics. A twofold reduction in time is an advisory target for the final campaigns.
+
+\textbf{Q2. Where should the remaining computation go?}
+We compare extra population changes, a controller that chooses regions to revisit, and a fixed schedule with intermittent feature gradients. The design tests whether a more complicated decision rule earns its cost when a simpler schedule has the same opportunity to learn.
+
+\textbf{Q3. Does a fixed recipe transfer to the official cameras?}
+The final experiment trains each scene from the beginning with the same recipe. The evaluation compares DRGS with the previous system, local FastGS and published FastGS results. It examines the distribution of the gains across scenes as well as the mean.
+
+\textbf{Q4. Can an extracted surface support a local design change?}
+The Room prototype tests whether cleanup preserves recognizable objects and a tabletop edit survives reopening. A matched DRGS extraction is needed to determine whether the new training schedule also improves the surface.
+
+\subsection{Main contributions}
+The first contribution is a schedule that limits late changes to the Gaussian population and alternates how a feature network sees the same image data. The second is a controlled evaluation that separates the cost of training from the effect of individual refinement choices. The third is a prototype for turning depth estimates into an editable object, with a check that the modification survives reloading.
+
+\subsection{Project scope}
+The study covers static scenes with known cameras. It measures appearance on held-out photographs and editability on an earlier Room model. It does not establish physical dimensions, watertight surfaces or real-time training.
+
+\topic{Requirements and acceptance criteria}
+A trained model must be evaluated under the conditions for which its performance is claimed. The requirements below specify the observable outcome before the results are interpreted. The distinction between a protocol requirement and a performance target matters when an experiment produces a negative result.
+
+\matrixbox{Requirements and their verification records}{lYP{5.7cm}}{ID & Acceptance criterion & Verification}{
+R1 & Partition the images before fitting. Keep official targets out of every model decision. & Ordered camera lists and target identities in Section~\ref{protocol}.\\
+R2 & Apply one training recipe and one calibration rule across all nine scenes. & Phase definitions in Section~\ref{method} and the recorded cutoff for each scene.\\
+R3 & Improve PSNR, SSIM and LPIPS under all three readings for every primary and repeat pair. & Nine seed-42 comparisons and six repeats in Chapters~\ref{dev} and~\ref{abl}.\\
+R4 & Charge inherited work and calibration. Report how often speed reaches $2\times$. & Paired seconds and per-scene ratios in Section~\ref{dev}.\\
+R5 & Match all official image targets to both archived baselines and improve the three base FastGS averages. & Per-view hashes and scene differences in Section~\ref{official}.\\
+R6 & Test the registered quality tiers and report model size, memory and rendering speed. & Benchmark tables in Section~\ref{official}.\\
+R7 & Preserve the failed screen and keep the descriptive measurement separate. & Decision history in Chapters~\ref{dev} and~\ref{abl}.\\
+R8 & Extract and clean a Room mesh, then verify a saved local edit. & Topology and reopened vertex displacements in Section~\ref{mesh}.\\
+R9 & Repeat the extraction and edit on the final DRGS model under fixed settings. & Paired surface checks in the next phase.}
+
+R3 tests consistency across runs. R5 tests average image quality. R8 and R9 distinguish a working design prototype from a verified result on the final model.

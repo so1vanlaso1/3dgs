@@ -1,0 +1,22 @@
+{
+  "development_only": true,
+  "historical_a0": true,
+  "historical_prefix_charged": true,
+  "speed_pass_both": [
+    "plain",
+    "average",
+    "polish",
+    "shape",
+    "structure",
+    "anchor",
+    "combined",
+    "features",
+    "guarded",
+    "hybrid",
+    "paired",
+    "extra",
+    "stretch"
+  ],
+  "quality_pass_both": [],
+  "strict_pass_both": []
+}

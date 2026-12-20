@@ -1,0 +1,112 @@
+\section{Background and related work}\label{sec:background}
+\subsection{Calibrated multi-view reconstruction}
+A still photograph constrains the direction from which light reached the camera. A pixel alone cannot specify how far the visible object was from the lens. A second observation from a different position supplies another direction. When the observations correspond to the same physical point, triangulation can estimate its location. The quality of this estimate depends on camera calibration, baseline and correspondence accuracy.
+
+Structure from motion jointly estimates camera poses and a sparse set of scene points from image correspondences \cite{sfm}. A typical incremental reconstruction starts with a well-constrained image pair, registers additional cameras and refines poses and points by minimizing reprojection errors. The project takes these calibrated inputs from the prepared dataset. The costs and errors of obtaining the original registration therefore precede the measured training step.
+
+Let $X$ be a point in world coordinates, $C$ the camera center and $R_c$ the world-to-camera rotation. For a pinhole camera,
+\begin{equation}
+ (x,y,z)^\top=R_c(X-C),\qquad
+ u=f_x x/z+c_x,\qquad v=f_y y/z+c_y .
+\end{equation}
+The focal lengths $f_x,f_y$ are expressed in pixels and $(c_x,c_y)$ is the principal point. A camera-to-world pose stores the inverse transformation. Confusing these conventions changes the location and orientation of every projected observation.
+
+\pic{camera}{Projection and a Gaussian footprint}{Side view of a pinhole camera and the image of an anisotropic primitive. The dashed line is the optical axis. The ellipses at right represent equal-response contours in image coordinates.}
+For example, take $f_x=f_y=800$, $(c_x,c_y)=(640,360)$ and camera coordinates $(0.20,-0.10,2.0)$. The projected pixel is $(720,320)$. Scaling all three coordinates by the same positive factor leaves this pixel unchanged. The camera-axis depth is 2.0, while distance to the camera center is $\sqrt{4.05}$. Multiplying a unit-length ray by the axis depth would therefore reconstruct a different point.
+
+A reconstruction from photographs generally has an arbitrary global scale unless a physical reference fixes it. Normalizing camera positions can make optimization more consistent across scenes. The corresponding transformation must also affect spatial scales, depth limits and camera translations. Chapter~\ref{sec:mesh} uses this fact to put two reconstruction methods into one coordinate frame.
+
+\subsection{Gaussian representation and projection}
+Neural radiance fields represent view-dependent appearance by evaluating a learned function along camera rays \cite{nerf}. Three-dimensional Gaussian splatting instead stores an explicit collection of spatial primitives \cite{gs}. Each primitive has a mean $\mu$, a rotation $R$, positive scales $\sigma_1,\sigma_2,\sigma_3$, an opacity parameter and color coefficients. Its spatial covariance is
+\begin{equation}
+ \Sigma=R\operatorname{diag}(\sigma_1^2,\sigma_2^2,\sigma_3^2)R^\top .
+\end{equation}
+The rotation can be stored as a quaternion that is normalized before conversion to a matrix. Storing logarithmic scales and exponentiating them enforces positivity. A sigmoid maps the opacity logit to the unit interval. These parameterizations let an unconstrained optimizer update practical model variables while keeping the projected covariance meaningful.
+
+An elongated Gaussian can cover a narrow edge with fewer primitives than a set of small spheres. Its projected extent depends on both orientation and depth. The camera Jacobian evaluated at the transformed mean is
+\begin{equation}
+ J=\begin{bmatrix}
+ f_x/z&0&-f_xx/z^2\\
+ 0&f_y/z&-f_yy/z^2
+ \end{bmatrix}.
+\end{equation}
+Linearizing projection near the mean gives the approximate image covariance
+\begin{equation}
+ \Sigma_{\rm img}=J R_c\Sigma R_c^\top J^\top+\epsilon_{\rm img}I_2 .
+\end{equation}
+The diagonal term keeps the footprint finite at small scales. For a primitive centered on the optical axis, doubling its depth halves its projected standard deviation in the simple front-facing case. Very close or extended primitives can violate the local linear approximation, which helps explain the sensitivity to near-plane selection.
+
+\subsubsection{Color, transmittance and occlusion}
+A constant color cannot describe a highlight that changes as a camera moves. Spherical harmonics expand color in functions of viewing direction. A degree-three expansion has $(3+1)^2=16$ coefficients per color channel. The constant term supplies a base color. The other fifteen coefficients per channel can model directional variation and account for much of the optimizer's parameter traffic.
+
+At pixel $p$ let $m_i$ denote a projected center and $a_i$ its activated opacity. In an idealized footprint model,
+\begin{equation}
+ \alpha_i(p)=a_i\exp\!\left[-\tfrac12(p-m_i)^\top
+ \Sigma_{{\rm img},i}^{-1}(p-m_i)\right].
+\end{equation}
+Sort contributors in increasing camera depth. The amount of light that reaches row $i$ is its transmittance. Its effective weight and the resulting image are
+\begin{align}
+ T_i(p)&=\prod_{j<i}(1-\alpha_j(p)),\qquad w_i(p)=T_i(p)\alpha_i(p),\label{eq:weight}\\
+ I(p)&=\sum_i w_i(p)c_i(\omega)+T_{\rm end}(p)c_{\rm bg}.
+\end{align}
+The background receives the remaining transmittance. If two rows both have opacity 0.6 at a pixel, they contribute 0.60 and 0.24 in that order. Reversing them changes the output whenever their colors differ. This ordering also matters when the same weights are used to estimate depth.
+
+The rasterizer evaluates candidate footprints in image tiles. A row projected across many tiles can cost more than another row that affects a few pixels. Early termination along a nearly opaque ray can limit the number of evaluated contributions. This dependence on visibility and spatial extent explains why a count reduction does not imply an equal percentage reduction in runtime.
+
+\subsection{Optimization and representation capacity}
+The renderer provides derivatives of image errors with respect to means, scales, rotations, opacity and appearance. For example, within a fixed contributor ordering, a change in $c_i$ acts on the pixel in proportion to $w_i$. A row hidden behind an opaque foreground receives little color signal even if its own parameters are inaccurate. Across multiple cameras its visibility can change substantially.
+
+Adam maintains a moving mean $m_t$ and uncentered second moment $v_t$ of the gradient $g_t$ \cite{adam}. For one group of parameters,
+\begin{align}
+ m_t &=\beta_1 m_{t-1}+(1-\beta_1)g_t,\\
+ v_t &=\beta_2 v_{t-1}+(1-\beta_2)g_t^2,\\
+ \theta_t&=\theta_{t-1}-\eta_t
+  \frac{m_t/(1-\beta_1^t)}{\sqrt{v_t/(1-\beta_2^t)}+\epsilon}.
+\end{align}
+The operations are elementwise. Geometry and appearance have different units and can use different learning rates. A first moment that belonged to a distant discarded primitive would be a poor initialization for a newly created child. Structural edits must keep optimizer entries synchronized with the rows they describe.
+
+\lead{Adding capacity.} A sparse point cloud places few samples on some surfaces, especially those with weak or repetitive texture. Ordinary parameter updates can enlarge a footprint or change its color, but a single elongated primitive cannot represent two unrelated structures independently. Density control creates extra degrees of freedom by cloning or splitting selected rows. Aggressive growth increases the cost of every future frame.
+
+\lead{Selecting candidates.} The signed gradients from pixels on opposite sides of a blurred edge may cancel. AbsGS collects absolute gradient contributions to expose such large local signals \cite{abs}. Long-axis splitting uses the parent's anisotropy to choose a direction for its children \cite{las}. The first idea concerns selection and the second concerns placement. They can be used together while retaining a separate decision about how many rows a scene needs.
+
+\lead{Retiring capacity.} A low-opacity row may contribute very little to any view. Pruning can remove it and recover memory, while recycling removes a weak donor to finance a split elsewhere. Opacity resets lower the influence of established rows and can expose alternatives to the loss. They can also disturb a good reconstruction temporarily. These trade-offs motivate an interval of stable optimization after the last structural change.
+
+\subsection{Image supervision and evaluation}
+Absolute error measures an intensity discrepancy directly. Mean squared error penalizes larger discrepancies more strongly and determines PSNR. Neither distinguishes an error on a high-contrast contour from a comparable error in a flat region. SSIM compares local brightness, contrast and structure \cite{ssim}. In a common form for two local windows $x,y$,
+\begin{equation}
+ \mathrm{SSIM}(x,y)=
+ \frac{(2\mu_x\mu_y+C_1)(2\sigma_{xy}+C_2)}
+ {(\mu_x^2+\mu_y^2+C_1)(\sigma_x^2+\sigma_y^2+C_2)} .
+\end{equation}
+The constants stabilize windows with little energy. Means and variances reduce sensitivity to individual pixel changes but introduce dependencies on neighborhood size and padding. An implementation used for training can therefore differ slightly from a separate evaluator.
+
+A feature-space loss compares network activations of the prediction and target. Earlier work used fixed representations to supervise image transformation and super-resolution \cite{perceptual}. Shallow layers of VGG16 \cite{vgg} respond to local patterns such as transitions and color differences. Using a frozen feature extractor allows gradients to flow to the rendered image without optimizing a second network.
+
+LPIPS compares deep representations using calibrated feature distances \cite{lpips}. The VGG and AlexNet versions use different architectures and learned feature spaces \cite{vgg,alex}. Their outputs may rank two predictions differently. A model trained using shallow VGG features can also be evaluated with an alternative backbone to check whether its apparent advantage depends on that evaluator.
+
+The training procedure here uses a mean absolute difference between selected shallow activations. The evaluation procedure uses the complete LPIPS implementation on saved image pairs. Neither LPIPS network selects a checkpoint. The two reported perceptual distances are complementary numerical evidence. A direct claim about human preferences would require a separate study with observers and a defined viewing task.
+
+\subsection{From a rendered depth map to a surface}
+A Gaussian center is a parameter of a radiance model. Its location can be useful for rendering without lying exactly on the physical surface. Neighboring Gaussians have no intrinsic polygon connectivity. Directly connecting the nearest centers can therefore link across gaps, connect separate objects or create triangles through free space.
+
+Depth fusion offers an alternative. Each camera contributes an estimate of the visible surface along its rays. A volumetric signed distance representation combines these estimates in one three-dimensional grid \cite{tsdf}. Values on opposite sides of an observed surface have different signs. Truncation limits how far an observation influences the field. Sampling the zero level set produces an explicit mesh.
+
+\lead{Resolution and simplification.} Finer voxels can preserve thin parts, but doubling resolution along each axis multiplies the cell count by eight. Averaging inconsistent depths in a coarse cell can erase a gap entirely. After extraction, quadric error simplification approximates the cost of replacing nearby vertices by measuring deviation from incident planes \cite{quadric}. Reducing mesh size makes manipulation easier at the risk of losing sharp or narrow geometry.
+
+\lead{Geometry-aware alternatives.} SuGaR encourages Gaussian alignment with surfaces and extracts a mesh from the learned representation \cite{sugar}. Two-dimensional Gaussian splatting uses oriented planar elements and geometric regularization to improve surface reconstruction \cite{twod}. Both directions put surface quality closer to the training objective. This project instead keeps the appearance model available for a direct comparison with standard image-trained baselines. A common post-processing step can then be applied without retraining them.
+
+A high rate of ray intersections measures coverage. Few boundary edges indicate a more closed surface. Low discrepancy from the source depth measures agreement with the model's own prediction. These properties can disagree. For example, a mesh close to a biased depth map can have a small self discrepancy while being displaced from the real object. This motivates reporting topology, coverage and consistency separately.
+
+\subsection{Related work and choice of approach}
+The research problem involves three coupled decisions. The first concerns where to place capacity. The second concerns which operations deserve computation after the representation has stabilized. The third concerns how to convert a view-synthesis result into a manipulable surface. Table~\ref{tab:related} relates each decision to its technical precedents.
+
+\mat{related}{Design decisions in relation to prior work.}{P{3.2cm}YY}{
+Prior approach & Useful mechanism & Remaining question addressed here\\\midrule
+3DGS \cite{gs} & Explicit anisotropic primitives and differentiable compositing & Can a shorter period of structural change leave enough time to refine appearance?\\
+AbsGS and long-axis splitting \cite{abs,las} & Reduce gradient cancellation and use oriented child placement & How many selected parents should receive new rows, and when should capacity become fixed?\\
+FastGS \cite{fast} & Multi-view consistency guides efficient allocation and removal & What image quality can a larger retained population achieve, and how much time does it cost?\\
+Feature supervision \cite{perceptual,lpips} & Deep representations compare local appearance & Can a sparse schedule of feature comparisons coexist with full-frame pixel supervision?\\
+Surface methods \cite{tsdf,sugar,twod} & Fuse depths or impose surface structure during fitting & How far can an image-trained model support a saved local edit without further optimization?\\}
+Simply reducing population favors small models but can remove detail. Shortening all optimization uniformly saves iterations while reducing the opportunity to refine existing rows. The selected design allows early population growth, makes one bounded exchange and devotes the remaining iterations to optimizing the result. It retains full-frame supervision and limits the extra feature work to selected patches.
+
+This combination is the project contribution. The individual rendering, splitting, feature extraction and fusion methods have established precedents. The experiments measure the behavior of the combination and leave its component-level benefits open to controlled testing.
