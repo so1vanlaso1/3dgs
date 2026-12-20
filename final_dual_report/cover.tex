@@ -1,0 +1,47 @@
+
+% --- Same cover-page structure and vertical spacing ---
+\begin{titlepage}
+\begin{center}
+\normalsize{\textbf{\UniversityLineOne}\\[1mm]
+\textbf{\UniversityLineTwo}\\[1mm]
+\textbf{\FacultyName}}
+\end{center}
+
+
+\vspace{1cm}
+\begin{figure}[H]
+\begin{center}
+\IfFileExists{\LogoFile}{\includegraphics[width=3cm]{\LogoFile}}{%
+  \fbox{\parbox[c][3cm][c]{3cm}{\centering\small [LOGO]}}}
+\end{center}
+\end{figure}
+\vspace{1cm}
+
+
+\begin{center}
+\begin{tabular}{c}
+\multicolumn{1}{l}{\textbf{{\Large\ReportCourse}}}\\
+~~\\
+\hline
+\\
+\multicolumn{1}{l}{\parbox{14.7cm}{\centering\large\bfseries\ReportTitle\par}}\\
+\\
+\hline
+\end{tabular}
+\end{center}
+
+
+\begin{center}
+\begin{tabular}{ll}
+\textbf{Supervisor} & \LecturerName\\
+\textbf{Student} & \AuthorName\quad 2352696\\
+\textbf{Email} & long.nguyenty@hcmut.edu.vn\\
+\textbf{Project code} & HK261-DAGD1-578\\
+\textbf{Council} & 18CC\\
+\end{tabular}
+\end{center}
+\vspace{2cm}
+\begin{center}
+{\footnotesize\textbf{\ReportCity, \ReportMonthYear}}
+\end{center}
+\end{titlepage}

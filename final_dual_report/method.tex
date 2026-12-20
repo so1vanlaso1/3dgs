@@ -1,0 +1,194 @@
+\section{Proposed method — DualRangeGS}\label{sec:method}
+\subsection{Schedule and design rationale}
+Consider the edge of the coffee table in Room. If it looks blurred in several views, one possible cause is that a single broad Gaussian covers both sides of the edge. Splitting it gives the two sides room to move independently. If enough Gaussians already cover the edge, adjusting their shape, opacity or color may be sufficient.
+
+\pic{overview}{Three stages of DualRangeGS}{Room begins with a sparse point cloud. The middle sketches one possible exchange on the table edge. The final render and its two patch inputs show what changes during refinement.}
+
+\lead{What changes at the boundary?} One row of the model stores one Gaussian. During formation, splitting can add rows. At index 12,000 each split must give up a weak row elsewhere. After this exchange the row count stays fixed. The centers can still move, and new children have time to adapt.
+
+\lead{What does dual range mean?} During late refinement, successive calls to one feature network alternate between original intensities and a brighter, compressed range. This alternation changes the input to the comparison. The trainer still fits one scene model and compares a complete image at every update.
+
+\pic{schedule}{Training schedule and structural boundaries}{The last ordinary density event is at 11,900. The dot marks the exchange at 12,000. The amber feature interval uses the standard range alone. SH denotes spherical harmonics.}
+Figure~\ref{fig:schedule} uses zero-based indices. Index $i$ produces update $i+1$. Formation covers indices 0 to 11,999 and refinement covers 12,000 to 20,999. For example, at 13,000 the count is already fixed, but feature comparisons have yet to begin.
+
+Each epoch shuffles the fitting indices with a dedicated seeded generator. The permutations are concatenated to form the recorded order. Each iteration uses one camera, all its pixels and the supplied pose. The fit uses neither a learned exposure correction nor an additional depth target. This leaves a well-defined image-only training procedure for the subsequent surface experiment.
+
+\subsection{Population formation}
+\subsubsection{Initialization and evidence collection}
+The initial centers come from the registered sparse point cloud. Each row carries a rotation, three positive spatial scales, opacity and spherical harmonic coefficients. The initial opacity is 0.1. A low-order color initialization captures the sparse point appearance. Directional coefficients are progressively enabled up to degree three. Training uses the packed gsplat renderer \cite{gsplat}.
+
+Each ordinary density event answers three questions (Figure~\ref{fig:growth}). A gradient and opacity test determines which parents qualify. A ranking decides which of them have the strongest evidence. The population target limits how many slots are available. A single large error can influence the ranking only after its Gaussian qualifies.
+
+\pic{growth}{How the trainer chooses where to split}{At index 3,000 in Room, 13,133 parents passed the gradient and opacity tests. The target left 1,160 slots for the highest-ranked parents. Each split adds one row. Pruning then removes 538 rows.}
+
+Let $g_i$ denote the window average of the accumulated absolute projected-gradient statistic for row $i$. Componentwise absolute accumulation reduces cancellation at edges \cite{abs}. Growth requires $g_i>0.0008$ and activated opacity at least 0.005. At the scored observations the strategy attributes image evidence to contributing rows. It records error, edge evidence, coverage and repeated high-error observations. The configured score interval is ten updates and the contributor limit is four.
+
+\subsubsection{Ranking and the growth target}
+Write $n_i$ for the number of scored observations, $\bar e_i$ and $\bar h_i$ for attributed mean error and edge evidence, and $p_i$ for the persistent residual signal. Let $\mathcal N$ divide a nonnegative statistic by the positive median among eligible rows and cap the result at 20. The implementation guards an empty set and near-zero medians. The ranking takes the form
+\begin{equation}
+ u_i=\mathcal N(g_i)+\sqrt{\min(n_i/3,1)}
+   \big[\mathcal N(\bar e_i)+0.25\mathcal N(\bar h_i)\big]+\mathcal N(p_i).
+\end{equation}
+The support factor limits the influence of a strong residual based on very few observations. Persistence uses repeated windows with multiple camera observations. This gives sustained evidence a way to affect the ranking without bypassing the gradient test.
+
+The warm-up target approaches 450,000 rows by index 3,000 for the recorded initial populations. A target is an allowance. A scene with fewer eligible parents can remain below it. After warm-up, let $B$ be the previous target, $N$ the current count, $C$ the eligible count and $P$ the persistent eligible count. The strategy estimates additional demand as
+\begin{equation}
+ D=\max\big(0,\,P-(B-N),\,\lceil 0.5C\rceil-(B-N)\big).
+\end{equation}
+It raises $B$ by at most $D$, subject to a per-event limit of $\max(1,\lfloor0.025N\rfloor)$ and the configured global ceiling. The maximum avoids counting persistent parents twice because they already belong to the eligible pool. The high global ceiling is a safeguard. Growth in the measured runs was controlled by demand, pruning and the ending index.
+
+\subsubsection{Splitting, recycling and pruning}
+The method uses the long-axis construction of Deng and colleagues \cite{las}. Let $\sigma_k$ be the largest scale, $R$ the rotation and $e_k$ the corresponding local unit vector. With $d=0.45$, the two centers are
+\begin{equation}
+ \mu_{\pm}=\mu\pm 3d\,\sigma_k R e_k .
+\end{equation}
+Each child has principal scale $(1-d)\sigma_k$. Other scales are multiplied by $\sqrt{1-d^2}$. Activated opacity is multiplied by 0.6 before conversion back to a logit. Rotation and appearance are copied. New rows receive zero first and second optimizer moments while surviving rows retain their aligned state.
+
+\pic{split}{Long-axis split geometry}{Schematic of the inherited long-axis split \cite{las}. The dashed line follows the longest rotated axis. The children retain orientation and start at opposite offsets.}
+For a parent with largest standard deviation 0.02 in scene coordinates, each offset is 0.027 and the new principal scale is 0.011. The separation creates two local centers that can move independently. The construction does not conserve composited color exactly. The opacity reduction, changed overlap and depth order can all alter the image immediately after a split.
+
+Recycling makes room for additional supported parents by retiring weakly contributing rows. Ordinary pruning removes rows that fail the active opacity, size or contribution tests. Recycling is counted separately because it finances growth at another position. The effect of splitting one parent into two is one extra row before these removals.
+
+There are 114 ordinary density events, spaced by 100 indices from 600 through 11,900. Opacity resets occur at 3,000 and 6,000. The run omits the reset at 9,000, when the fitted visibility cutoff takes effect. This avoids changing global opacity and visibility together at that transition. The effect of the omission alone remains unmeasured in the final comparison.
+
+\subsection{One redistribution at fixed population}\label{sec:swap}
+The event at 11,900 clears the evidence window. At 12,000 the trainer uses observations from 11,901 to 11,999 to pair each parent with a donor.
+
+\pic{exchange}{One exchange at fixed population}{Illustrative footprints over the same Room photograph. The two children replace the parent along the table edge. The donor disappears from the right. The photograph stays fixed.}
+
+\lead{Room example.} Of 575,554 Gaussians, the trainer chose 2,302 parents and 2,302 donors. It replaced those 4,604 rows with 4,604 children. Figure~\ref{fig:exchange} illustrates the rule with hypothetical locations. The count stays constant even though the spatial distribution changes.
+
+A parent must be at least 500 updates old, have at least two score observations, and exhibit positive mean projected gradient and mean attributed error. The procedure ranks the eligible non-donors by
+\begin{equation}
+  u_i^{\mathrm{swap}}=\bar g_i\sqrt{\bar e_i}.
+\end{equation}
+The product gives no priority to a high residual with zero measured gradient. The square root tempers the influence of extremely large errors. Unlike ordinary growth, this pass uses a short terminal window with a strict spending limit.
+
+A donor must meet the same age requirement, have at least three recycling views and coverage no greater than $10^{-5}$. Its gradient must lie below 0.0008 and it must have no high-error observations in the window. Donors are ordered by ascending coverage. Let $\mathcal P$ and $\mathcal D$ be the disjoint parent and donor sets. The number of moves is
+\begin{equation}
+ K=\min\bigl(|\mathcal P|,|\mathcal D|,\lfloor0.004N\rfloor\bigr).
+\end{equation}
+Removing $K$ parents and $K$ donors and appending $2K$ children gives $N-2K+2K=N$. The code verifies the survivor identifiers, the ordering of new identifiers, birth indices and unchanged global optimizer clocks. It keeps the moving averages for survivors and initializes the children from their newly created state.
+
+\lead{Why stop here?} A fixed count caps the size of the subsequent optimizer tensors and allows the accumulation of gradients across successive images without remapping rows. It does not freeze the geometry. Every surviving center can still move. Conversely, an underrepresented area discovered late can only be repaired by adapting existing rows. This is a possible source of residual error in fine detail.
+
+\subsection{Computational choices}
+The GPU holds eight-bit fitting images, intrinsics and camera poses. Converting just the selected image to floating point avoids repeated decoding and transfers. The memory cost grows with the number and resolution of the images.
+
+Ordinary optimizer calls establish the Adam state \cite{adam}. From index 601 a dense Triton implementation updates the parameter arrays. At six selected indices the runner checks live updates against a fused reference using copied state. The checks include points immediately after structural changes. Agreement on these samples guards against an incorrect update rule. It does not imply identical floating-point trajectories for all future steps.
+
+\subsubsection{Paired directional appearance updates}
+The higher-order spherical harmonic group carries many coefficients for each center. From the 12K transition onward the first gradient in a pair remains buffered while the other groups update. The next backward pass adds its gradient to that buffer. The optimizer uses
+\begin{equation}
+  \bar g=\tfrac12(g_i+g_{i+1}),\qquad
+  \eta_{\mathrm{SH}}'=\sqrt{2}\,\eta_{\mathrm{SH}}.
+\end{equation}
+\pic{pairing}{Two views and one directional update}{The actual Room fitting views at indices 12,000 and 12,001. Both contribute to one higher-order SH update. The other groups step twice, so the second camera sees a partly updated model.}
+
+The square-root multiplier partly compensates for less frequent steps. Adam's history makes exact equivalence to two updates unlikely. Scale, rotation and opacity rates receive a factor of 1.6 during refinement. Position keeps its decaying schedule. Each camera still requires a full render and backward pass.
+
+\clearpage\subsection{Full-image objective}\label{sec:loss}
+Let $I$ be the rendered RGB image, $Y$ the reference divided by 255 and $r=I-Y$ the residual. With $N_{\rm RGB}=3HW$ scalar entries, define $A=\operatorname{mean}|r|$ and $M=\operatorname{mean}r^2$. The structural loss $S$ is one minus the fused SSIM reduction over valid windows of the full frame. The objective before the separate feature correction is
+\begin{equation}\label{eq:loss}
+ L_i =
+ \begin{cases}
+  0.80A+0.20S, & i<12{,}000,\\
+  0.65A+0.35S+1.125M, &12{,}000\leq i<15{,}000,\\
+  0.65A+0.35S+1.125M+0.20\sqrt{M+\epsilon^2}, & i\geq15{,}000,
+ \end{cases}
+\end{equation}
+where $\epsilon=4/255$. The first interval uses absolute error for a stable local signal while the population changes. The second gives more weight to structural similarity and adds squared error. A residual of twice the magnitude contributes four times as much to $M$. This directs greater attention toward large intensity errors.
+
+The final term is a smoothed root mean square (RMS) penalty. Its derivative with respect to scalar $I_j$ is
+\begin{equation}
+  \frac{0.20\,r_j}{N_{\rm RGB}\sqrt{M+\epsilon^2}} .
+\end{equation}
+The denominator adapts to the current image error. When the reconstruction becomes close to the target, the smoothing constant prevents division by a vanishing scale. It corresponds to four intensity levels on an eight-bit image. Every pixel contributes to $M$. This differentiates the term from the block normalization of the feature correction.
+
+Full-image supervision remains present even when only a crop passes through the feature network. A region outside the crop can still receive gradients from all terms of Equation~\ref{eq:loss}. The design avoids a separate sparse sampling policy for the main reconstruction objective.
+
+\subsection{Dual-range feature guidance}\label{sec:feature}
+Follow one pixel through Figure~\ref{fig:guidance}. Every pixel contributes to the full-image loss. On a feature call, pixels inside the chosen square also receive a correction from a comparison of matching patches. The renderer receives both signals together.
+
+\pic{guidance}{Full-image and patch gradients}{Yellow squares mark matching crops. Brighter pixels indicate larger absolute RGB errors. This example uses a held-out Room pair to illustrate the calculation. Training uses fitting views only.}
+
+A feature network responds to both spatial structure and the intensity interval represented at its input. The design uses a standard range and a compressed, brighter range. For a prediction or reference value $x$, define
+\begin{equation}
+ T_0(x)=x,\qquad T_1(x)=0.5+0.5\operatorname{clip}(x,0,1).
+\end{equation}
+For example, values 0.2 and 0.8 map to 0.6 and 0.9 under $T_1$. Their separation halves. After subtracting the fixed ImageNet mean, activations can cross a rectifier threshold. Two inputs that yielded identical inactive features in one range may become distinguishable in the other. This is the motivation for alternation. It does not predict which network activations will help a particular scene.
+
+\pic{ranges}{Two intensity ranges for the same input values}{One table crop before network normalization. For $x\in[0,1]$, the brighter input halves the contrast. Both images receive the same transform. The indices show alternating calls after the first 500 standard calls.}
+From index 14,000, each even index uses a square crop of side $\min(384,8\lfloor H/8\rfloor,8\lfloor W/8\rfloor)$. The extent is a multiple of eight. The top-left position can be any valid integer offset. For call number $k$ starting at one, the code takes the fractional parts of $0.7548776662466927k$ and $0.5698402909980532k$ and scales them by the numbers of valid vertical and horizontal origins. Flooring gives the row and column. This deterministic rule leaves the camera generator untouched.
+
+Through index 14,999 the feature input uses $T_0$. From 15,000 it alternates $T_0,T_1,T_0,T_1,\ldots$ on successive calls. Both prediction and target receive the same transform. Each channel is normalized by its ImageNet mean and standard deviation. Only the first four convolutional layers of a frozen VGG16 are required \cite{vgg,perceptual}. The implementation uses layer indices 0, 2, 5 and 7, rectification after each convolution and max pooling before the third. Convolution uses BF16 and the loss reductions use FP32.
+
+Let $\phi_2,\phi_4$ denote activations after the second and fourth convolutions, including normalization in the feature mapping. The patch discrepancy is
+\begin{equation}
+ F(X,Z)=\sum_{j\in\{2,4\}}\operatorname{mean}
+          |\phi_j(X)-\phi_j(Z)|.
+\end{equation}
+Here $X$ and $Z$ are already transformed. The implementation detaches $X$ and obtains $g=\partial F/\partial X$. It then modifies this vector in image coordinates. The derivative of the clipping and range transform is deliberately absent from this path. Differentiating a conventional weighted feature loss through $T_1$ would introduce another factor of one half inside the interval and suppress derivatives outside it.
+
+\subsection{Resolving conflicts with the RGB residual}\label{sec:projection}
+A feature correction that points against the current residual can increase squared pixel error under a small descent step. To limit such conflicts, the method partitions the patch into $8\times8$ blocks and treats all 192 color entries within each block together. Write $\langle\cdot\rangle$ for their mean. The residual is taken from the original image range.
+
+\begin{align}
+ q&=g-\frac{\min(0,\langle gr\rangle)}
+                {\max(\langle r^2\rangle,10^{-16})}r,\label{eq:project}\\
+ \delta&=\frac{9}{N_{\rm RGB}}\,
+       \frac{q}{\sqrt{\max(\langle q^2\rangle,10^{-20})}}.\label{eq:scale}
+\end{align}
+If $\langle gr\rangle$ is nonnegative, Equation~\ref{eq:project} leaves the direction unchanged. Otherwise it removes the opposing projection, up to the numerical floor. Equation~\ref{eq:scale} gives nonzero blocks a common RMS scale when above the floor. The gain uses the size of the entire frame, keeping the correction in the units of a full-frame mean gradient.
+
+\pic{projection}{Removing a conflicting gradient component}{The marked block contains 192 color values. The simplified two-coordinate example at right removes the dashed component of $g$, leaving $q$ perpendicular to the residual $r$.}
+
+\lead{Reading Figure~\ref{fig:projection}.} Take $r=(1,0)$ and $g=(-2,1)$. Their mean product is $-1$ and the residual mean square is $1/2$. The projection subtracts $-2r$ from $g$, leaving $q=(0,1)$. For an image-space step $r'=r-\eta q$,
+\[
+ \|r'\|^2-\|r\|^2=-2\eta\,r^\top q+\eta^2\|q\|^2.
+\]
+The linear term vanishes, but the quadratic term remains positive. Even this simple example shows why the projection cannot guarantee improvement under a finite step. In the actual trainer the renderer Jacobian, shared Gaussian parameters and Adam moments further change the update.
+
+Only the corresponding patch of $\nabla_I L_i$ receives $\delta$. Backpropagation passes the sum through the renderer once. This construction defines an update rule. Reporting $L_i$ alone as the complete supervised signal would omit the contribution of the feature path.
+
+\subsection{Visibility and deployment calibration}\label{sec:near}
+A very small near cutoff admits points close to the camera. They can cover large image areas and interfere with background fitting. A cutoff that is too large removes legitimate foreground geometry. The procedure estimates a scene-specific value and later evaluates a less aggressive alternative.
+
+For each fitting camera, project its associated sparse tracks onto the forward camera axis and retain positive, finite depths. At least 64 depths are required for a camera to contribute. For qualifying cameras $\mathcal C$, define
+\begin{equation}
+ b=\tfrac12\operatorname{median}_{c\in\mathcal C}
+      \operatorname{percentile}_{1}(z_c).
+\end{equation}
+The code requires at least $\lfloor n_{\rm fit}/2\rfloor$ qualifying cameras and a finite band strictly between the initial near plane and the far limit. The median limits the influence of a camera with unusually close tracks. The renderer uses 0.01 through index 8,999 and $b$ from 9,000 onward.
+
+\pic{cutoff}{Selecting the rendering cutoff on fitting views}{Only the fitting scores on the left select the cutoff. The right shows the largest held-out PSNR gain in Room (DSCF4683.JPG). The shorter cutoff restores a lower leaf. Eight scenes kept $b$.}
+
+After export the averaged model is evaluated at $b$ and $0.75b$. The calibration cameras have fitting-list indices that are not divisible by three. For camera $j$, the selected pixel phase is $j\bmod4$, choosing one of four interleaved grids. Corrected intrinsics align the sampled rays with native pixel centers. The rule tests exactly the same phase for both cutoffs.
+
+Two criteria are computed after clamping predicted RGB. The first is MSE. The second uses local variance on $8\times8$ cells and averages over cells and channels,
+\begin{equation}
+ C=\operatorname{mean}\frac{\operatorname{Var}(I-Y)}
+             {\operatorname{Var}(I)+\operatorname{Var}(Y)+0.03^2}.
+\end{equation}
+For each criterion $E$, the per-camera gain is $10\log_{10}(E_b/E_{0.75b})$ with each value floored at $10^{-12}$. Remove the largest gain separately for each criterion. Adopt the shorter cutoff only if both remaining means are positive. This conservative test prevents one exceptionally favorable fitting camera from deciding the outcome by itself.
+
+\subsection{Averaging, export and complete procedure}
+The exponential moving average (EMA) starts during the later formation period at 9K. At each density event from this point it is refreshed from the current rows. At the 12K exchange, aligned survivor averages remain in place and new children start from their live values. Averaging every eight updates thereafter uses
+\begin{equation}
+ \bar\theta\leftarrow 2^{-8/64}\bar\theta+(1-2^{-8/64})\theta .
+\end{equation}
+A half-life of 64 updates smooths short variations without giving a dominant weight to the beginning of refinement. During the last 1,800 updates, all group rates receive the factor $0.6+0.4\cos(\pi t)$, with $t$ increasing from zero to one. The final multiplier is 0.2.
+
+\mat{algorithm}{DualRangeGS procedure for one scene, using zero-based indices.}{P{3.4cm}Y}{
+When & Operation \\\midrule
+Initialization & Build the camera split, sparse rows, seeded order and cache. Estimate $b$ using fitting tracks.\\
+Each index $i$ & At 9K activate $b$. At 12K exchange parents and donors before the first refinement render. Choose the scheduled fitting camera and render the full image.\\
+Before backward & Evaluate Equation~\ref{eq:loss}. On scheduled feature calls add Equation~\ref{eq:scale} to the corresponding crop of the image gradient.\\
+Update & Backpropagate once. Apply the current learning rates and optimizer cadence. Retain the first higher-order gradient in each late pair.\\
+After the update & Process scheduled density events and opacity resets. Keep survivor state consistent and refresh or update the average when due.\\
+After 21K & Save the EMA. Reload that state, evaluate both cutoffs on fitting views and store the selected operating value.\\}
+\pic{loop}{Training loop and final evaluation}{The top row illustrates the training calculation with a saved Room test pair. Only fitting views enter the loop and cutoff decision. The bottom row shows evaluation on another test view.}
+
+\lead{Following two updates.} At index 15,000 the trainer compares the entire frame and a standard-range crop. It saves the higher-order gradient. At 15,001 the next view contributes a full-frame gradient alone and completes the pair. The next crop, at 15,002, uses the compressed range.
+
+The same exported Gaussian parameters support both deployment settings. The extra calibration changes the rendering cutoff only. This separation makes the paired rendering analysis in Chapter~\ref{sec:behavior} possible.

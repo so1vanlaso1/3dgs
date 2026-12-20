@@ -1,0 +1,9 @@
+Nature Figure PDF Text Audit
+pdf: assets\study.pdf
+minimum required: 5 pt
+minimum found: 9.5 pt
+text runs: 5
+below minimum: 0
+spacing issues: 0
+verdict: PASS
+note: content-stream scanning does not replace final-size visual inspection or account for every PDF transform (e.g. Form XObject matrices)

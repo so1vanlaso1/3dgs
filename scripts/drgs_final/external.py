@@ -40,7 +40,7 @@ def upstream(name):
     return repo, train
 
 
-def arguments(repo, train, name, s, source, out):
+def arguments(repo, train, name, s, source, out, data_device="cuda"):
     parser = argparse.ArgumentParser()
     model, opt, pipe = (
         train.ModelParams(parser),
@@ -58,7 +58,7 @@ def arguments(repo, train, name, s, source, out):
         k = cmd.index("--test_iterations")
         stock = cmd[cmd.index("-i") : k] + cmd[k + 2 :]
     opts = parser.parse_args(
-        [*stock, "-s", str(source), "-m", str(out), "-r", "1", "--data_device", "cuda"]
+        [*stock, "-s", str(source), "-m", str(out), "-r", "1", "--data_device", data_device]
     )
     need(
         opts.iterations == 30000
@@ -89,7 +89,7 @@ def instrument(fn, begin, end, visit):
     return env["training"]
 
 
-def run(job, p):
+def run(job, p, dataset=None):
     import numpy as np
     import torch
     from PIL import Image
@@ -99,16 +99,23 @@ def run(job, p):
     repo, train = upstream(name)
     tick = now()
     source = p / "input360"
-    sparse = source / "sparse/0"
-    sparse.mkdir(parents=True)
-    for f in (inputs(s) / s / "sparse/0").glob("*.bin"):
-        shutil.copyfile(f, sparse / f.name)
-        need(
-            sha(sparse / f.name) == load(manifest(s))["prepared"][f.name], "sparse copy"
-        )
-    (source / "images").symlink_to(inputs(s) / s / "images", target_is_directory=True)
+    if dataset is None:
+        sparse = source / "sparse/0"
+        sparse.mkdir(parents=True)
+        for f in (inputs(s) / s / "sparse/0").glob("*.bin"):
+            shutil.copyfile(f, sparse / f.name)
+            need(
+                sha(sparse / f.name) == load(manifest(s))["prepared"][f.name], "sparse copy"
+            )
+        (source / "images").symlink_to(inputs(s) / s / "images", target_is_directory=True)
+        split_ = cameras(s, "official")
+    else:
+        source = dataset["path"]
+        sparse = source / "sparse/0"
+        split_ = dataset["split"]
     model = p / "model"
-    opts, args = arguments(repo, train, name, s, source, model)
+    opts, args = arguments(repo, train, name, s if dataset is None else dataset["preset"],
+                           source, model, "cuda" if dataset is None else "cpu")
     revision = FAST if name == "FastGS" else GRAPH
     detail = {
         "method": name,
@@ -122,7 +129,6 @@ def run(job, p):
         "preparation_s": now() - tick,
     }
     write(p / "preset.json", detail)
-    split_ = cameras(s, "official")
     order = []
     times = {}
 
@@ -133,6 +139,9 @@ def run(job, p):
         nonlocal tick
         from scene.colmap_loader import read_extrinsics_binary, read_intrinsics_binary
 
+        if dataset is not None:
+            initial = scene.gaussians._xyz.detach().cpu().numpy()
+            need(digest(initial.tobytes()) == dataset["initial_xyz_sha256"], "external initialization changed")
         cams = {
             c.name: c
             for c in read_extrinsics_binary(str(sparse / "images.bin")).values()
@@ -172,6 +181,12 @@ def run(job, p):
                     ),
                     f"focal mismatch {n}",
                 )
+                if dataset is not None:
+                    projection = c.projection_matrix
+                    need(np.allclose(projection[2, :2].cpu().numpy(),
+                                     [2 * intr.params[2] / c.image_width - 1,
+                                      2 * intr.params[3] / c.image_height - 1]),
+                         f"principal point mismatch {n}")
                 active[n] = {
                     "K_parameters": intr.params.tolist(),
                     "R": c.R.tolist(),
@@ -270,6 +285,9 @@ def run(job, p):
     import scene as scene_module
 
     original = scene_module.cameraList_from_camInfos
+    if dataset is not None:
+        dataset["adapt"](scene_module, sparse, split_)
+        original = scene_module.cameraList_from_camInfos
 
     def cameras_timed(*a, **kw):
         start = now()
@@ -287,5 +305,6 @@ def run(job, p):
     tick = now()
     training(*args, [], [], [], None, -1, *([False] if name == "FastGS" else []))
     detail.update(times)
-    (source / "images").unlink()
+    if dataset is None:
+        (source / "images").unlink()
     return detail

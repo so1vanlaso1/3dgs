@@ -1,0 +1,37 @@
+\section{Conclusions and future work}\label{sec:conclusion}
+\subsection{Answers to the research questions}
+\lead{RQ1. Image fidelity.} Across the nine Mip-NeRF 360 scenes, DRGS reached 27.58988 dB PSNR, 0.816765 SSIM, 0.221363 VGG LPIPS and 0.133309 AlexNet LPIPS. It improved every average over base FastGS, and all nine scenes favored it on SSIM and both perceptual distances. The PSNR improvement was less consistent. Four scenes lost ground, including three indoor scenes. Graphdeco retained the best mean VGG score.
+
+\lead{RQ2. Computational cost.} On the five eligible scenes DRGS required 303.98 seconds per scene, compared with 234.34 for FastGS and 1,662.19 for Graphdeco. It shortened training substantially relative to Graphdeco while FastGS remained faster to train and render. On those same five scenes the PSNR difference against FastGS was slightly negative. A DRGS model averaged 239.44 MiB across the full benchmark, between the two baseline sizes.
+
+\lead{RQ3. Training and deployment.} All nine populations held their recorded counts from 12K to 21K. The paired appearance schedule reduced the number of higher-order optimizer steps to 16,500. The final cutoff decision changed only Room. With identical weights its mean PSNR increased by 0.07622 dB, concentrated in a few cameras. These observations confirm that the schedule operated as designed. The individual training mechanisms still require controlled comparisons.
+
+\lead{RQ4. Editing.} All twelve surface conditions passed the local Blender test, including six from DRGS. In Room a designer could select a connected patch in the coffee-table region, move it, save the file and recover the displacement without moving outside vertices beyond tolerance. The mesh still contained many boundaries. The available evidence establishes a local operation on extracted geometry, with no independent measurement of physical shape accuracy.
+
+\subsection{Assessment against the project objectives}
+The completed tasks and the performance targets have different meanings. Completion establishes that the requested outputs exist and can be compared. A performance target must be judged against its own comparator, metric and scope.
+
+\mat{targets}{Assessment using unrounded results. Quality triples are PSNR, SSIM and VGG LPIPS.}{P{4.8cm}Y}{
+Objective & Outcome\\\midrule
+Improve on base FastGS & Met for all four nine-scene means. Four PSNR comparisons favored FastGS.\\
+Early proposal of 27.60, 0.816, 0.225 & SSIM and VGG met their thresholds. PSNR missed by 0.01012 dB.\\
+At most $1.25\times$ FastGS time & Missed on the eligible subset at $1.297\times$. A nine-scene time comparison is unavailable.\\
+Initial tier of 27.65, 0.820, 0.218 & Missed by 0.06012 dB, 0.003235 SSIM and 0.003363 VGG distance.\\
+Competitive tier of 27.90, 0.825, 0.210 and stretch tier of 28.00, 0.830, 0.200 & Neither tier was reached. More aggressive targets remain prospective.\\
+Twofold speed over the modified project baseline & No new pair against that baseline. The $5.47\times$ figure applies only to original Graphdeco on five scenes.\\
+Saved polygon modifications & Verified for both methods on three regions and two conditions each. The DRGS surface inputs came from separate fits.\\}
+\lead{Historical context.} The archived development summary reports 14 quality passes in 15 cases and a $1.8907\times$ speed ratio against the modified project baseline. Bicycle at seed 44 missed its quality condition. This earlier experiment fell short of the advisory twofold objective. Its measurements remain distinct from the single-seed benchmark in this report.
+
+The clearest advantage of DRGS over FastGS is the consistency of its structural and perceptual improvements. The extra model size and lower throughput make FastGS attractive when transfer or runtime dominates. The remaining indoor PSNR deficit is directly relevant to the design task. A successful next iteration should address it without losing the gains in local structure.
+
+\subsection{Prioritized follow-up}
+The next experiment should reduce uncertainty about a decision. Repeating every configuration on every scene would require substantial compute while leaving several causes entangled. The following plan starts with existing artifacts and makes each additional training request conditional on an earlier observation.
+
+\mat{plan}{Proposed work plan and decisions for the next project period.}{P{2.4cm}YY}{
+Period & Owner and work & Deliverable and decision\\\midrule
+Week 1 & Project author. Reuse the three official DRGS checkpoints for depth fusion and editing. No training required. & Match checkpoint hashes to the image table. Compare edit persistence and topology against the separate closeout fits.\\
+Week 2 & Project author. Profile Kitchen, Bonsai and Counter on an isolated GPU. Inspect fitting-view residuals and peak reservation. & Report measured component times and memory traces. Freeze a development criterion and choose one bottleneck.\\
+Weeks 3--4 & Project author with supervisor review. Use shared checkpoints to isolate one mechanism and compare at equal charged time. & Retain only a change with repeatable quality benefit at the agreed cost. Repeat promising pairs across seeds on fresh evaluation data.\\}
+At the measured FastGS time, meeting a factor of 1.25 on the same five scenes would allow about 292.92 seconds per scene. The present mean exceeds that allowance by 11.06 seconds, approximately 3.6\% of the DRGS clock. This calculation gives the profiling work a concrete target. It assumes the same scene mix and comparable operating conditions.
+
+The geometry follow-up requires a different resource. An independent scan with known scale would permit alignment, surface-distance and completeness measurements. Repeating the manipulation at several positions per object would show whether the successful patches are representative. Until those measurements exist, the coffee table demonstrates one useful operation in the reconstructed room. The evidence does not yet support replacing a measured design model with the extracted mesh.

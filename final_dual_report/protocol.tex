@@ -1,0 +1,79 @@
+\section{Experimental methodology}\label{sec:protocol}
+\subsection{Design and units of comparison}
+The comparison asks what a user receives after running each complete training procedure on the same set of photographs. It preserves the native schedules of the two baselines. A separate analysis holds one model fixed and changes the distance at which rendering starts. These designs answer different questions. The first measures the combined effect of many decisions. The second isolates one rendering choice at the end of a particular fit.
+
+The final campaign \cite{archive} used seed 42. It completed 33 scheduled tasks. Nine scenes and three methods produced 27 trained image endpoints. Three of those scenes also supplied two mesh jobs each. Each job extracted two surfaces from one model. A second clipping condition adds a paired measurement without adding another training replicate.
+
+\mat{design}{Units and comparisons in the completed experiment.}{p{3.1cm}YY}{
+Question & Observations & Comparison allowed \\\midrule
+Image fidelity & 246 target cameras for each of three methods & Paired scene means over the nine scenes\\
+Cost & Five complete, eligible timing triplets & End-to-end recipes on the same device within scene\\
+Training & 21 blocks per DRGS fit and two final render settings & Changes in work and a same-weight rendering contrast\\
+Surface editing & Six parent models and two near planes each & Within-scene geometry diagnostics and local edit persistence\\}
+The larger original registration also proposed repeated seeds, equal-budget training and removal of individual components. Those endpoints are absent from the reduced campaign. Completion refers to the final scope. This distinction matters when interpreting consistency across images, especially when neighboring cameras show nearly the same surface.
+
+\subsection{Photographs and camera partitions}
+Mip-NeRF 360 contains indoor and outdoor scenes photographed from many directions \cite{mip}. Indoor images include both nearby furniture and room boundaries. Outdoor images include extensive backgrounds, vegetation and thin objects. A single model is fitted independently for each scene. Transfer to a new environment without fitting is outside this experiment.
+
+The prepared image manifest fixes the order. Indices $0,8,16,\ldots$ go to evaluation. All other positions go to fitting, including cameras reserved for development in earlier work. In Room the final split therefore uses 272 fitting cameras. Removing the earlier 34 development cameras a second time would give an incorrect training count. The actual active camera lists are authoritative.
+
+\tab{split}{Scene partitions and timing eligibility}{Camera counts and timing eligibility for the final split. Each method uses the same partition. The last column applies only to comparative time and throughput.}{llcrrc}{
+Scene & Setting & Test size (pixels) & Fit & Test & Eligible timing\\\midrule
+Room & Indoor &$1557\times1038$&272&39&No\\
+Kitchen & Indoor &$1558\times1039$&244&35&Yes\\
+Bonsai & Indoor &$1559\times1039$&255&37&Yes\\
+Counter & Indoor &$1558\times1038$&210&30&Yes\\\midrule
+Bicycle & Outdoor &$1237\times822$&169&25&No\\
+Flowers & Outdoor &$1256\times828$&151&22&Yes\\
+Garden & Outdoor &$1297\times840$&161&24&Yes\\
+Stump & Outdoor &$1245\times825$&109&16&No\\
+Treehill & Outdoor &$1267\times832$&123&18&No\\\midrule
+Total & 9 scenes & &1,694&246&5 scenes\\}
+The current fits use no official test photograph for gradient updates or deployment calibration. Earlier project development had exposed results on these cameras. Consequently, these scores describe performance on a familiar benchmark. A confirmatory estimate of performance on unseen data would require new scenes or a previously inaccessible test partition.
+
+\subsection{Methods and computing environment}
+\lead{Graphdeco 3DGS.} The original Graphdeco implementation \cite{gs,graph} supplies the reference training procedure. It uses the default optimizer and a 30,000-iteration schedule. Earlier project variants changed density control and other settings. Their historical timings refer to different code.
+
+\lead{FastGS.} The base FastGS implementation \cite{fast,fastcode} uses the scene-specific settings of its Mip-NeRF 360 training procedure. This is a local execution on the same prepared scenes. The larger FastGS-Big variant has no endpoint in the final return. Both upstream loops execute the last forward and backward iteration without a final optimizer step. The 30K label describes the loop length.
+
+\lead{DualRangeGS.} The evaluated model is the exponential moving average after 21,000 updates with the deployment rule in Section~\ref{sec:near}. The benchmark also retains the nominal rendering of that state. Only the deployment rendering enters the main comparison.
+
+The workers ran Linux with Python 3.13.13 and PyTorch 2.9.1 built for CUDA 12.8. Two NVIDIA RTX A6000 devices handled independent jobs. Each fit used one GPU. A scene retained its physical device across methods. Two workers could therefore increase campaign throughput without dividing a model across devices. Other users could run processes on either GPU.
+
+The harness checked input identifiers, image sizes and camera membership. For the external methods it also checked loaded camera pose and focal parameters against the prepared reconstruction. Each trainer retained its own camera sequence, initialization, optimizer and rendering path. A common seed does not align every random draw across different implementations. Appendix~\ref{sec:provenance} identifies the source revisions and compatibility patch.
+
+\subsection{Image measurements and aggregation}\label{sec:aggregation}
+A paired PNG stores the reference on the left and the prediction on the right. Conversion clips predictions to $[0,1]$, multiplies by 255 and rounds to unsigned eight-bit RGB. The common scorer decodes each half and divides by 255. This makes the reported images inspectable and fixes the numerical input to all four metrics. A second set of trainer-specific scores on floating-point tensors is retained for diagnosis only.
+
+For an image with $N$ color scalars and error vector $e$, the score in decibels is
+\begin{equation}
+  \mathrm{PSNR}=10\log_{10}\left(\frac{1}{N^{-1}\sum_{j=1}^N e_j^2}\right).
+\end{equation}
+The peak intensity is one. Structural similarity (SSIM) and learned perceptual image patch similarity (LPIPS) are evaluated on the same pairs \cite{ssim,lpips}. LPIPS version 0.1 is reported separately with VGG and AlexNet backbones. Higher PSNR and SSIM favor the prediction. Lower LPIPS indicates a smaller feature distance.
+
+For scene $s$, method $m$ and its $n_s$ test views, define
+\begin{equation}\label{eq:means}
+ \bar q_{sm}=\frac{1}{n_s}\sum_{i=1}^{n_s}q_{smi},
+ \qquad Q_m=\frac{1}{9}\sum_{s=1}^{9}\bar q_{sm},
+ \qquad \Delta_{sc}=\bar q_{s,\mathrm{DRGS}}-\bar q_{sc}.
+\end{equation}
+Each scene receives equal weight. This order of operations matters. Averaging PSNR in decibels differs from converting a pooled pixel error to decibels. Pooling views would also give Room more than twice the weight of Stump.
+
+The audit matched scene, filename, dimensions and decoded target hash for each view. It recovered 738 method--view rows, recomputed scene means and reconciled them with the returned aggregate. Favorable counts use the unrounded paired differences. The analysis treats the scene as its unit and reports magnitudes and directions. It cannot estimate variation across random seeds.
+
+\subsection{Timing and resource accounting}\label{sec:timing}
+The primary clock measures the cost of producing each method's operating state under its own training procedure. For DRGS the recorded training time includes fitting the depth cutoff and transferring the initial cache. The measured deployment decision adds a small charge. For the two upstream methods the benchmark measures the synchronized native training loop. Neither baseline runs the DRGS cutoff selection.
+\begin{equation}
+ T_{\mathrm{charged}} =
+ \begin{cases}
+ T_{\mathrm{train}}+T_{\mathrm{calibration}} &\text{for DRGS},\\
+ T_{\mathrm{native\ loop}} &\text{for either upstream method}.
+ \end{cases}
+\end{equation}
+Training clocks exclude some preparation, decoding, initialization, warm-up and output work. The exact boundaries differ across implementations. A second measurement sums fit and score worker wall times. It includes processing beyond fitting, such as the additional nominal DRGS evaluation. A user interested in the full evaluation job should consult that column separately.
+
+The rendering test warms the first, middle and last evaluation cameras and synchronizes the device. It then measures three complete passes over the camera list with a final synchronization. The measurement divides the number of rendered frames by elapsed seconds. This is renderer throughput at the prepared scene resolution. Saving images and computing perceptual scores are separate operations.
+
+\lead{Eligibility.} Both members of a timed pair must agree on scene, device, seed, protocol, data and target images. Fit telemetry must show the worker as the sole visible compute process at every sample for both members. The common eligible set contains the same five scenes against both baselines. Room, Bicycle, Stump and Treehill had other compute activity during at least one fit. Their image scores remain usable.
+
+All five eligible scenes ran on device \file{5183d181}. This subset contains three indoor and two outdoor scenes. Sampled telemetry can miss short overlaps and does not measure CPU, storage or thermal contention. The same subset is used for comparative rendering rates to keep the scene mix fixed. The isolation test itself concerns the fit phase. It cannot guarantee uninterrupted exclusivity during scoring.

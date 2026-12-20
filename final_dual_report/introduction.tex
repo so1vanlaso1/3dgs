@@ -1,0 +1,44 @@
+\section{Introduction}
+\subsection{The problem of reconstructing an editable room}
+A designer has a collection of photographs of a furnished room. The photographs show a coffee table from several positions, but none gives the exact view needed for a proposed change. The designer would like to move the camera, inspect the table and then reshape part of its surface. These operations require different kinds of information from the reconstruction.
+
+\pic{opening}{Two uses of the Room reconstruction}{Room from Mip-NeRF 360 \cite{mip}. Left, the first test photograph. Center, a different held-out camera rendered by the official DualRangeGS model. Right, the surface after a coffee-table edit and reopening in Blender, viewed from the first camera. The mesh uses a separate fit of the same recipe.}
+Synthesizing an image requires estimating how the scene looks from a camera position. A useful model can reproduce changes in visibility, texture and highlights even when its internal primitives have little resemblance to a clean physical surface. Editing the surface requires a connected neighborhood of vertices and a stable relationship between that neighborhood and the visible object. A convincing image gives no direct assurance that the same representation supports this operation.
+
+Three-dimensional Gaussian splatting (3DGS) represents a scene with many anisotropic primitives and renders them by projecting and compositing their contributions \cite{gs}. It provides a useful starting point for interactive viewing. Its training procedure must repeatedly render images, adjust parameters and decide where additional primitives are needed. Increasing capacity may improve small details, but every retained primitive can add work to subsequent frames.
+
+FastGS \cite{fast} makes the cost issue particularly concrete. A method intended to improve image quality must explain how much additional computation and storage that quality consumes. Conversely, a method that saves time by removing representation capacity must account for lost detail. This project compares both sides of the trade-off on the same prepared photographs.
+
+Dual-Range Gaussian Splatting (DualRangeGS or DRGS) tackles two questions in order. Where does the scene need more Gaussians? Once their number is fixed, how can small details be refined? The first decision uses evidence from several views. The second combines a full-image comparison with occasional close inspection of a patch.
+
+\subsection{Research questions and measurements}
+The project addresses four questions. Each question has an observable outcome and a defined population of evidence. The image experiment covers the nine Mip-NeRF 360 scenes. The surface study concentrates on three indoor objects where a localized edit can be specified in advance.
+
+\mat{questions}{Research questions and evidence used to answer them.}{p{1.1cm}YY}{
+ID & Question & Evidence and location\\\midrule
+RQ1 & How well does DRGS reproduce held-out views compared with base FastGS and Graphdeco 3DGS? & Four image measures, scene-level differences and adverse cases in Chapter~\ref{sec:results}.\\
+RQ2 & What computation and storage does this quality require? & Comparable time and throughput, population, model bytes and allocator peaks in Chapter~\ref{sec:results}.\\
+RQ3 & How does the representation evolve, and how much does deployment clipping change the result? & Population history, optimizer activity and same-checkpoint renderings in Chapter~\ref{sec:behavior}.\\
+RQ4 & Can the extracted surface support a local edit that survives saving and reopening? & Depth agreement, topology, selected regions and independent Blender checks in Chapter~\ref{sec:mesh}.\\}
+For RQ1, peak signal-to-noise ratio (PSNR) measures pixel agreement. Structural similarity (SSIM) measures local image structure. Two versions of learned perceptual image patch similarity (LPIPS) measure feature distance. Higher values favor PSNR and SSIM. Lower values favor both LPIPS distances. The report keeps the metrics separate because the same change can help one and harm another.
+
+For RQ2, training time and rendering rate describe different uses of a system. A scene can take several minutes to optimize and then render hundreds of frames per second. A small model can also require substantial temporary training memory. Measuring these costs separately makes comparison useful for both a one-time reconstruction and repeated viewing.
+
+For RQ3, the recorded training work describes the process that produced each model. A controlled change in the final rendering cutoff provides a narrower test in which the parameters stay fixed. For RQ4, the minimum useful demonstration requires a connected selection, measurable displacement, unchanged topology and persistence in a newly opened file.
+
+\subsection{Objectives and contributions}
+The early project target was a mean PSNR of at least 27.60 dB, SSIM of at least 0.816 and VGG LPIPS of at most 0.225, with a training cost no greater than 1.25 times base FastGS. Later project criteria raised the first quality tier to 27.65 dB, 0.820 and 0.218. The report preserves both sets of thresholds and evaluates them using unrounded measurements in Chapter~\ref{sec:conclusion}. An advisory twofold speed objective referred to an earlier modified project implementation. The original Graphdeco trainer is a separate comparator.
+
+\lead{Contribution 1. A schedule for capacity and refinement.} The trainer combines demand-driven early growth, a bounded parent--donor exchange and a fixed-population refinement period. It records the row counts and optimizer clocks required to check that the intended schedule actually ran.
+
+\lead{Contribution 2. Alternating feature input ranges.} A single feature call uses one of two intensity ranges. A blockwise projection removes the part of a feature direction that directly opposes the current image residual. The corrected gradient augments the full-image objective. The final experiment evaluates the complete combination.
+
+\lead{Contribution 3. A measured path to a saved polygon edit.} The extraction stage integrates fitting-camera depths, simplifies the resulting surface and applies a local edit in an external modeling tool. It checks coordinates, connectivity and topology after reopening. The same test is applied to both DRGS and Graphdeco surfaces.
+
+\clearpage\subsection{Scope and organization}
+Figure~\ref{fig:paths} follows the Room example through two experiments. The upper path ends with a comparison against a photograph. The lower path ends when Blender reopens a saved surface and the changed vertices can be checked.
+
+\pic{paths}{Image and surface evaluation paths}{Room illustrates both studies. Bright pixels show larger absolute RGB errors. The surface study uses separate DRGS fits and the official Graphdeco fits. Only fitting views supply depth.}
+The work assumes a static environment with calibrated cameras and an available sparse reconstruction. It does not measure camera registration cost, dynamic-scene tracking, physical dimensions or automatic object segmentation. The final campaign used one seed on one public dataset. Historical use of the benchmark during development limits how strongly these results can support claims about future datasets.
+
+Chapter~\ref{sec:background} develops the relevant geometry, image losses and prior methods. Chapter~\ref{sec:method} specifies DualRangeGS. Chapter~\ref{sec:protocol} defines the experimental protocol before the image and cost results in Chapter~\ref{sec:results}. Chapter~\ref{sec:behavior} examines the training records and deployment decision. Chapter~\ref{sec:mesh} returns to the coffee table and tests two further objects. Chapter~\ref{sec:conclusion} evaluates the objectives and identifies the most informative follow-up work.

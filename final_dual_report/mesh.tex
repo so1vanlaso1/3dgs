@@ -1,0 +1,139 @@
+\section{Polygon mesh extraction and object design}\label{sec:mesh}
+\subsection{From a fitted scene to an editing task}
+Consider the coffee table in Room. A person browsing the reconstruction can move the camera and inspect its appearance. A designer needs a different operation. They must pick a location, change a neighborhood of vertices and recover that change after opening the saved file in another process. This chapter tests that operation on the table, a toy bulldozer in Kitchen and a planter in Bonsai.
+
+Follow the arrows in Figure~\ref{fig:meshflow} from the fitted model to the saved edit. The fitting cameras supply depth for the surface. A different camera locates the edit once that surface exists.
+
+\pic{meshflow}{From a fitted model to a reopened edit}{Room at the deployed cutoff. Three of the 64 fitting depths appear at top left. The first test camera locates the table after fusion. Follow the bottom row from right to left to see the edit survive reopening.}
+
+Both DRGS and Graphdeco use the same extraction code. Each job starts from an existing model and requires no further training. The study includes no FastGS mesh.
+
+\tab{parents}{Parent checkpoints for surface extraction}{Population of each DRGS image endpoint and its separate mesh parent. The first eight hexadecimal characters identify the DRGS mesh checkpoint. Graphdeco reused its official image state.}{lrrll}{
+Scene & DRGS image & DRGS mesh & Mesh hash & Intended region\\\midrule
+Room &575,554&576,207&\file{a8228bc7}&Coffee table\\
+Kitchen &597,572&596,317&\file{0c09c66d}&Toy bulldozer\\
+Bonsai &479,414&467,530&\file{cf7363f9}&Planter\\}
+The DRGS mesh jobs point to separate closeout fits made with the same recipe, seed and fitting partition as the image experiment. Their hashes differ from the final image checkpoints. Room, for example, has 653 more Gaussian rows in the mesh parent. The mesh result demonstrates that the workflow can produce an editable patch. It cannot establish that the exact DRGS model scoring 31.921 dB in Room generated that mesh.
+
+\subsection{Expected depth and coordinate alignment}
+The renderer sorts projected Gaussians along the camera direction. Let $w_i(p)$ be the contribution of row $i$ at pixel $p$ from Equation~\ref{eq:weight} and $z_i$ its camera-axis depth. The expected depth is
+\begin{equation}
+  A(p)=\sum_i w_i(p),\qquad
+  D(p)=\frac{\sum_i w_i(p)z_i}{A(p)}\quad\text{when }A(p)>0.
+\end{equation}
+A pixel with no support receives no depth observation. At a boundary, two layers with equal weights at depths one and three would produce depth two, even if neither layer occupies that location. Thresholding opacity reduces uncertain rays but cannot eliminate this mixture.
+
+For each scene the procedure samples 64 fitting cameras at evenly spaced positions in the ordered list, including the endpoints. Width and height are divided by four and rounded down. Each row of the intrinsic matrix is rescaled by the corresponding actual dimension ratio. A valid depth must have accumulated opacity above 0.7, be finite and positive, and lie below eight times the scene scale $s$. Invalid pixels are set to zero for integration.
+
+\lead{Frame conversion.} The external model retains its native reconstruction coordinates. Let $T$ map these to the normalized scene, with its linear part equal to $\lambda R$ for a positive scale $\lambda$ and proper rotation $R$. The implementation checks orthogonality up to scale and positive orientation. It maps camera poses back to the external frame, restores a unit rotation and divides the requested near plane by $\lambda$. It multiplies the resulting depths by $\lambda$ before fusion. These operations allow both methods to use the same voxel grid.
+
+\lead{Clipping conditions.} The matched condition places the near plane at 0.01 in the common normalized frame. The deployed condition uses the model's operating cutoff converted to that frame. This comparison differs from the nominal-versus-deployed image test in Section~\ref{sec:clip}, where the reference cutoff was the fitted band. The distinction explains why a mesh can change in Bonsai even though that scene retained its nominal image setting.
+
+\subsection{Fusion, extraction and cleanup}
+The sparse points define a bounded reconstruction volume. Let $\ell$ and $h$ be the vectors of first and 99th coordinate percentiles. A cube centered at $(\ell+h)/2$ has side length $L=1.2\max_j(h_j-\ell_j)$. The bounding rule limits the influence of distant outliers. It can also exclude genuine geometry beyond the selected region.
+
+The uniform truncated signed distance function (TSDF) stores local evidence about surfaces \cite{tsdf,open3d}. The grid dimension is $\min(192,\lceil L/(0.01s)\rceil)$ with voxel width $v=L/n$. The truncation band is $\mu=4v$. For a voxel projected into a valid observation, a simplified projective update is
+\begin{equation}
+ d_k=\operatorname{clip}\!\left(\frac{D_k(p)-z_k}{\mu},-1,1\right),
+ \quad F'=\frac{WF+w_kd_k}{W+w_k},\quad W'=W+w_k .
+\end{equation}
+Here $W$ denotes accumulated weight. Only voxels admitted by the integrator receive an observation. In this sign convention a voxel closer than the measured surface has positive distance. Interpolating where neighboring values cross zero yields triangle vertices. A change from $+0.25$ to $-0.75$ places a linear crossing one quarter of the way along the edge.
+
+\tab{grid}{Fusion settings by scene}{The two methods and both clipping conditions share each scene's volume. Lengths are in normalized coordinates.}{lrrr}{
+Scene & Voxels per side & Voxel width & Truncation\\\midrule
+Room&192&0.02419&0.09676\\
+Kitchen&153&0.01234&0.04938\\
+Bonsai&192&0.03494&0.13978\\}
+The cleanup first merges duplicates, removes degenerate and repeated triangles, and drops unused vertices. It discards a connected component only when it has fewer than eight triangles \emph{and} area below $0.25v^2$. This conservative conjunction retains some small islands. It also reduces the risk of removing a meaningful thin structure merely because it has few faces.
+
+Quadric decimation \cite{quadric} targets 65\% of the remaining triangles with boundary weight eight. A second cleanup removes duplicates introduced by simplification. Orientation is attempted on a copy and accepted only on success. Vertex normals are then recomputed. The procedure leaves holes open where the observations supply insufficient support.
+
+\subsection{Matched geometry comparison}\label{sec:geometry}
+The principal comparison uses the same normalized clipping plane. An edge incident to one triangle is a boundary edge. An edge with more than two incident triangles is non-manifold under the edge-count test. Components are clusters of connected triangles. The largest-component share reports the fraction of cleaned triangles belonging to the largest cluster.
+
+\tab{topology}{Matched surface topology}{Matched near plane 0.01. Components, boundary edges and largest-component share refer to the cleaned surface.}{llrrrrr}{
+Scene & Method & Raw faces & Clean faces & Parts & Boundary & Largest \%\\\midrule
+\rows{topology}}
+The boundary column counts edges belonging to one triangle. The six cleaned meshes had no edges with more than two incident triangles.
+
+DRGS produced more components and more boundary edges in each pair. For Room, it left 952 components and 15,371 boundary edges. Graphdeco left 612 and 11,423 respectively. At the same time, over 91\% of the DRGS faces belong to the largest component. A substantial main surface can coexist with many small disconnected fragments.
+
+Bonsai illustrates why the two topology statistics should be read together. DRGS has 591 more components but a larger share of faces in the largest component. Counting fragments measures a different property from the fraction of the model they occupy. Neither indicates which components belong to the planter without a reference segmentation.
+
+\lead{Coverage and self-consistency.} Let $V_k$ denote valid model-depth pixels in camera $k$, and $H_k$ the subset with a finite positive ray intersection on the extracted surface. The hit rate and median self discrepancy are
+\begin{align}
+ H &= \frac{1}{64}\sum_{k=1}^{64}\frac{|H_k|}{\max(1,|V_k|)},\\
+ E_{\rm self} &= \operatorname{median}_{k,\,p\in H_k}
+        |D_k(p)-D^{\rm mesh}_k(p)|.
+\end{align}
+The hit fraction weights cameras equally. The median pools jointly valid pixels. A surface can lose the most difficult points and still show a small median on the remaining sample.
+
+\lead{Cross-view consistency.} For each consecutive pair among the 64 sampled cameras, the procedure unprojects each valid source depth, transforms it into the next camera and projects it to a target pixel. Positive, in-frame projections with valid target depth contribute their absolute depth discrepancy. The reported median pools these values. It compares rendered depth maps before surface cleanup. Occlusion changes and sampling at integer pixel positions can contribute to the difference.
+
+\tab{error}{Coverage and depth disagreement}{Matched clipping. Valid and hit are percentages. Self and cross report median absolute discrepancies in normalized scene units. The final column counts valid projected depth comparisons.}{llrrrrr}{
+Scene & Method & Valid & Hit & Self & Cross & Pairs\\\midrule
+\rows{error}}
+DRGS has a smaller median self discrepancy but a lower hit rate in every scene. Kitchen gives the clearest example. Its DRGS self discrepancy is 0.005511 compared with 0.007757 for Graphdeco, while only 84.57\% of the valid rays hit its cleaned mesh. Local agreement where a surface exists gives no credit for missing surfaces. In Bonsai the cross-view discrepancy favors Graphdeco even though DRGS is closer to its own depth on the jointly valid rays.
+
+\subsection{Clipping sensitivity and visual inspection}
+The deployed cutoff changes which nearby surfaces contribute to the expectation. In DRGS it increases the near plane relative to the matched test on all three scenes. In Graphdeco the converted cutoff is below 0.01. These changes go in different directions, which makes the matched comparison the clearer choice for comparing the two sets of models.
+
+\tab{clip}{Surface measurements at operating cutoffs}{Deployed geometry results. Compare with Tables~\ref{tab:topology} and \ref{tab:error} within each parent. Hit is a percentage.}{llrrrrr}{
+Scene & Method & Near & Parts & Hit & Self & Cross\\\midrule
+\rows{clip}}
+For DRGS Bonsai the cross-view median falls from 0.041592 to 0.027618. Even with this reduction the cleaned result has 3,588 components. Discarding near contributions may suppress inconsistent observations, change the visible sample or remove real geometry. The available images cannot separate these explanations.
+
+\pic{pipeline}{Room from a reference image to a wireframe}{DRGS closeout model at its deployed cutoff. The first test camera supplies this inspection view. The TSDF used 64 different fitting views. Brighter valid depth values indicate greater distance. Shading in the lower row comes from surface normals.}
+The Room rendering retains the strong appearance of the chair and table. The shaded mesh shows uneven facets in the foreground and irregular surfaces around the furniture. The wireframe makes the dense, uneven tessellation visible. Surface simplification reduces triangle count without recovering the clean planes a designer might expect from a modeled table.
+
+\pic{tv}{Room mesh coverage at the television}{Cleaned Room meshes at the matched cutoff. The red rectangle marks the same $216\times171$ pixels in each view. Navy pixels are missed rays. Only Graphdeco and DRGS entered the mesh study.}
+The television provides a favorable local example. Graphdeco misses 12,893 of 36,936 pixels here (34.9\%), compared with 965 (2.6\%) for DRGS. Filling this hole does not establish the correct depth. Across Room, Graphdeco has a slightly higher hit rate on valid fitting rays (97.99\% versus 97.85\%).
+
+\subsection{Local edit design}
+Each edit starts with a specified ray in the first test-camera view. The archived reference frames match DSCF4667.JPG in Room, DSCF0656.JPG in Kitchen and DSCF5565.JPG in Bonsai. The construction of the surface still uses fitting-camera depths exclusively. The test camera defines a manipulation viewpoint after fitting and fusion.
+
+The prescribed normalized coordinates are $(0.38,0.765)$ for the coffee table, $(0.57,0.39)$ for the toy bulldozer and $(0.60,0.49)$ for the planter. If the exact ray misses, the nearest valid hit must lie within 2.5\% of the image width. All twelve returned conditions recorded zero pixel offset. The hit provides a 3D anchor $a$.
+
+Within radius $r=0.052s$, the algorithm keeps the connected set reachable from the closest candidate vertex through mesh adjacency. At least eight connected vertices are required. For distance $d_i=\|x_i-a\|<r$ and camera up direction $u$, the edit is
+\begin{equation}
+ w_i=\frac{1+\cos(\pi d_i/r)}{2},\qquad
+ x_i'=x_i+0.016s\frac{w_i}{\max_{j\in S}w_j}u,\quad i\in S.
+\end{equation}
+Here $u$ is the negative camera $y$ direction expressed in scene coordinates. Outside the selected set $S$, coordinates are copied unchanged. The weight reaches its maximum near the anchor and decays smoothly toward the boundary. Connectivity prevents a nearby disconnected layer from moving solely because it lies inside the sphere.
+
+\pic{patch}{Displacement of the Room edit patch}{Actual selected vertices and reopened coordinates in the deployed DRGS Room mesh. The vertical direction is camera up. Short amber segments link corresponding vertices. Gray edges show incident triangles in an orthographic projection.}
+A vertex close to the selection boundary can move by less than numerical tolerance. Reporting selected vertices and measurably modified vertices separately prevents such a vertex from being counted as a confirmed displacement.
+
+\subsection{Saving, reopening and verification}
+A first Blender 4.3.2 process builds the mesh from the cleaned coordinates and triangle indices, stores the connected selection as a vertex group, applies the displacement and saves the scene. An independent process opens the saved file and reads the coordinates, selection and triangle indices again. The verifier compares topology and selection, checks finite coordinates and tests displacement relative to the predicted positions.
+
+The tolerance is $\tau=2\times10^{-6}s$. At least one vertex must move farther than $\tau$. No outside vertex may exceed $\tau$, and the maximum discrepancy from the predicted coordinates must stay within it. The process also compares creation and reopening records. Two similar screenshots alone cannot verify persistence at this precision.
+
+\tab{edits}{Local edits and mesh job times}{Each condition reports selected / modified vertices. Outside counts movements beyond tolerance over both conditions. Wall time in seconds covers the entire two-condition job once.}{llrrrr}{
+Scene & Method & Matched & Deployed & Outside & Wall (s)\\\midrule
+\rows{edit}}
+All twelve conditions passed. Six belonged to DRGS and six to Graphdeco. In deployed Room the DRGS edit selected 49 vertices and modified 48 beyond tolerance. In deployed Kitchen the corresponding counts were 178 and 172. The test establishes local persistence for both pipelines. A larger selection may simply reflect denser tessellation.
+
+The saved and reopened coordinates match exactly in all three deployed DRGS examples below. The red square locates each edit. Yellow indicates a large shading change between the original and reopened surfaces. The shared scale saturates at 50 RGB levels. Vertex displacement is verified separately.
+
+\pic{roomedit}{Coffee table edit}{Room. The patch moves upward in the camera view. The bright bands trace changes in the shading along the table edge.}
+\pic{kitchenedit}{Toy bulldozer edit}{Kitchen. The edit changes the facets around the toy. The measured movement stays within the connected selection despite nearby disconnected pieces.}
+\pic{bonsaiedit}{Planter edit}{Bonsai. The narrow band across the center marks a change in the visible faces after moving only 15 vertices.}
+
+\clearpage\subsection{Cost and practical limitations}
+The full mesh job includes two extractions, cleanup, ray-based checks and Blender operations. Mean wall time was 23.72 seconds per DRGS parent and 23.88 seconds per Graphdeco parent over the three scenes. These are separate measurements from model fitting. Counting the wall time in both rows of a two-condition job would double the apparent cost. A difference of a fraction of a second over three jobs provides little basis for a performance ranking.
+
+\tab{meshtime}{Extraction and cleanup time by parent}{Seconds summed over both conditions within each mesh job. The job column also includes ray casting, file operations, verification and Blender processes.}{llrrr}{
+Scene & Method & Extraction & Cleanup & Job\\\midrule
+Room & DRGS &2.528&1.026&21.2\\
+Room & Graphdeco &2.840&0.807&21.4\\
+Kitchen & DRGS &2.691&0.611&22.1\\
+Kitchen & Graphdeco &3.378&0.469&22.7\\
+Bonsai & DRGS &2.728&3.378&27.8\\
+Bonsai & Graphdeco &3.041&3.077&27.5\\}
+Cleanup took longer on Bonsai than on either of the other two scenes for both methods. Bonsai also contained the most triangles and disconnected components. Even there, the two measured stages account for only about six seconds of a job lasting more than 27 seconds. The remainder includes validation and file handling. The records do not identify it as Blender time alone.
+
+The strongest supported application is a localized surface change that can be saved and revisited. The coffee table example meets that requirement. A complete design workflow would also require reliable object boundaries, consistent dimensions and operations on larger connected regions. The present ray selects a patch at a known location. It does not identify all parts of a table, separate the object from its surroundings or update the original Gaussian scene after the mesh changes.
+
+The remaining boundaries and components also prevent a claim of watertight or manufacturing-ready geometry. A reference scan or independently measured surface would be required to estimate physical error. The demonstrated result is narrower and directly testable. A polygon patch produced from each of the six fitted models survived a prescribed edit under both clipping conditions.
+

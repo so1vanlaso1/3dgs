@@ -1,0 +1,77 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\usepackage{amsmath,amssymb,booktabs,tabularx,graphicx,fancyhdr,float,caption,lastpage,xcolor}
+\usepackage[top=3cm,bottom=3cm,left=2cm,right=2cm]{geometry}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{assets/}{figures/}}
+\newcommand{\ReportTitle}{Improving 3D Gaussian Splatting with Polygon Mesh Extraction for Space Reconstruction and 3D Object Design}
+\newcommand{\AuthorName}{Nguyễn Vũ Long}
+\newcommand{\LecturerName}{Nguyễn Tuấn Khôi}
+\newcommand{\CourseFooter}{CO4029 -- HK261}
+\newcommand{\ReportCity}{Ho Chi Minh City}
+\newcommand{\ReportMonthYear}{January 2027}
+\hypersetup{pdftitle={\ReportTitle},pdfauthor={\AuthorName},pdflang=en}
+\input{university}
+\setlength{\headsep}{12pt}
+\setlength{\footskip}{26pt}
+\setlength{\emergencystretch}{2em}
+\setlength{\parskip}{6pt}
+\setlength{\parindent}{0pt}
+\setlength{\intextsep}{12pt}
+\linespread{1.24}
+\brokenpenalty=10000
+\raggedbottom
+\widowpenalty=9000\clubpenalty=9000
+\counterwithin{figure}{section}
+\counterwithin{table}{section}
+\numberwithin{equation}{section}
+\captionsetup{font=small,labelfont=bf,justification=raggedright,singlelinecheck=false}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\pic}[3]{\begin{figure}[H]\centering\includegraphics[width=.985\linewidth]{#1.pdf}\caption[#2]{#3}\label{fig:#1}\end{figure}}
+\newcommand{\pairpic}[4]{\begin{figure}[H]\centering\includegraphics[width=.985\linewidth]{#1.pdf}\par\includegraphics[width=.985\linewidth]{#2.pdf}\caption[#3]{#4}\label{fig:#1}\end{figure}}
+\makeatletter\newcommand{\rows}[1]{\@@input rows/#1.tex }\makeatother
+\newcommand{\tab}[5]{\begin{table}[H]\centering\small\renewcommand{\arraystretch}{1.10}\caption[#2]{#3}\label{tab:#1}\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}#4@{}}\toprule #5\bottomrule\end{tabular*}\end{table}}
+\newcommand{\mat}[4]{\begin{table}[H]\small\caption{#2}\label{tab:#1}\renewcommand{\arraystretch}{1.13}\begin{tabularx}{\linewidth}{@{}#3@{}}\toprule #4\bottomrule\end{tabularx}\end{table}}
+\newcommand{\lead}[1]{\par\textbf{#1}\enspace}
+\newcommand{\dr}{DualRangeGS}
+\newcommand{\file}[1]{\texttt{\detokenize{#1}}}
+\begin{document}
+\hypersetup{pageanchor=false}
+\input{cover}
+\pagenumbering{roman}\hypersetup{pageanchor=true}
+\fancyfoot[R]{\scriptsize\ttfamily Page \thepage}
+\input{abstract}
+\clearpage
+{\setlength{\parskip}{2pt}\linespread{1.09}\selectfont
+\tableofcontents\clearpage
+\begingroup\linespread{0.99}\selectfont
+\listoffigures
+\vspace{4pt}\subsection*{Notation}
+\begin{tabularx}{\linewidth}{@{}lY@{}}
+$N$, $N_{\rm RGB}$ & Gaussian population and number of scalar RGB entries in a frame\\
+$i$, $K$ & Training index in the schedule and number of redistribution moves\\
+$b$, $s$ & Fitted near cutoff and normalized scene scale\\
+$A$, $S$, $M$ & Mean absolute error, structural loss and mean squared error\\
+$\Delta$ & DRGS minus the named comparator, unless otherwise specified\\
+EMA & Exponential moving average of model parameters\\
+SH & Spherical harmonics for directional appearance\\
+TSDF & Truncated signed distance function\\
+\end{tabularx}
+\endgroup
+\clearpage
+\listoftables\clearpage}
+\pagenumbering{arabic}
+\fancyfoot[R]{\scriptsize\ttfamily Page \thepage/\pageref*{LastPage}}
+\input{introduction}
+\clearpage\input{background}
+\clearpage\input{method}
+\clearpage\input{protocol}
+\clearpage\addtocontents{toc}{\protect\newpage}\input{results}
+\clearpage\input{behavior}
+\clearpage\input{mesh}
+\clearpage\input{conclusions}
+\clearpage\input{sources}
+\clearpage\appendix\input{appendices}
+\end{document}

@@ -1,0 +1,4 @@
+scene,x,y,width,height,selected,modified,outside,vertices_exactly_equal,shading_exactly_equal
+room,228,330,134,134,49,48,0,True,True
+kitchen,377,135,134,134,178,172,0,True,True
+bonsai,400,187,134,134,15,15,0,True,True

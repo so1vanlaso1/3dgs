@@ -1,0 +1,53 @@
+\section{Training behaviour and deployment analysis}\label{sec:behavior}
+\subsection{Population and work over time}
+The final comparison leaves an important question open. Does DRGS keep creating primitives until the end, or does it spend substantial time optimizing a fixed representation? The fit records answer the population question directly. Each run reports a count at the end of every 1,000 updates. Across all nine scenes this gives 189 observations.
+
+\pic{population}{Population through 21,000 updates}{All nine DRGS fits at seed 42. Room is dashed, Bicycle is the highest curve, and gray lines show the other seven scenes. The vertical line marks the change to fixed-count refinement. Lines connect recorded boundaries.}
+The curves diverge well before structural changes end. Bicycle starts with 54,275 sparse rows and finishes with 1,907,220. Room begins with 112,627 and finishes with 575,554. Initial point count alone would predict the wrong ordering for this pair. High demand in the intermediate windows changes the allocation substantially.
+
+\tab{growth}{Accounting for population changes}{DRGS counts from the 114 density events per scene. Added gives net rows from splits before removals. Recycled and pruned rows are subtracted. Moves count parent--donor pairs in the later fixed-count redistribution.}{lrrrrrr}{
+Scene & Start & Added & Recycled & Pruned & Final & Moves\\\midrule
+\rows{growth}}
+For Room the identity is $112{,}627+753{,}867-83{,}576-207{,}364=575{,}554$. The final ordinary event alone added 1,245 rows while retiring 622 donors and pruning 212 rows. Net population grew by 411. Looking only at the change in row count would hide most of the structural work.
+
+The separate redistribution paired 2,302 parents with donors in Room and 7,628 in Bicycle. Each scene reached its configured limit. All counts remained constant at the recorded boundaries from 12K through 21K. The counts establish the size of the representation. The parameters and their effects on individual pixels could still change on every update.
+
+\subsection{Optimizer and feature activity}
+Across the nine runs, the archive contains 54 comparisons of the dense update with a fused reference at indices 601, 901, 3,001, 6,001, 9,001 and 11,901. The maximum recorded absolute parameter discrepancy was $9.54\times10^{-7}$. The maximum recorded relative moment discrepancy was $1.11\times10^{-7}$. These checks concern individual sampled updates with common starting values.
+
+The optimizer records confirm the cadence described in Chapter~\ref{sec:method}. The higher-order appearance group accumulated 16,500 steps. The remaining groups reached 21,000. Thus 4,500 updates of one group were avoided, or 21.4\% of its potential steps. The renderer still produced a full frame and backpropagated every iteration.
+
+Each fit recorded 3,500 feature calls. The standard input range accounted for 500 calls in the first feature interval and another 1,500 during alternation. The compressed range accounted for the remaining 1,500. The reported conflict fraction counts sampled $8\times8$ RGB blocks whose feature gradient had negative inner product with the original residual before projection. The mean across the nine runs was approximately 0.754\%.
+
+\tab{blocks}{Workload by interval and gradient conflicts}{Mean seconds per recorded block of 1,000 updates. Column endpoints are in thousands of completed updates. Conflict is the percentage of sampled blocks with negative inner product. These are within-fit diagnostics, including fits with shared GPU activity.}{lrrrrr}{
+Scene & 0--12 & 12--14 & 14--15 & 15--21 & Conflict (\%)\\\midrule
+\rows{blocks}}
+For each scene the 14--15K block took longer than the preceding two-block average. The increase is consistent with the extra convolutions and image-gradient calculation. The comparison also changes camera order and training state, and one interval contains only a single block. The difference is therefore a useful profiling lead, with no isolated estimate of the feature cost. Similarly, a small conflict fraction gives no measure of how visible the affected pixels are.
+
+\subsection{A rendering change with fixed weights}\label{sec:clip}
+The two operating conditions in the DRGS score record provide a narrower comparison than the end-to-end benchmark. The archived EMA hash, view order and target hashes agree within each pair. The nominal rendering uses the cutoff learned during fitting. Deployment uses the decision from fitting images only. This comparison changes no Gaussian parameter.
+
+\tab{guard}{Fitting decisions by scene}{Candidate cutoff $0.75b$ versus fitted cutoff $b$. MSE and structure gains are in dB after excluding the single most favorable fitting view for each criterion. Both must be positive to change the cutoff.}{lrrrr}{
+Scene & Fitted $b$ & MSE gain & Structure gain & Deployed\\\midrule
+\rows{guard}}
+Room alone met both conditions. The decision used 181 fitting views. The shorter cutoff admits closer Gaussians that the nominal render would discard. Whether those primitives describe a real foreground surface or an artifact depends on the view. In the eight retained cases the two evaluations use the same cutoff and give exactly the same recorded scores. This establishes consistency of the retained setting. The test scores of their unselected alternatives are unknown.
+
+\tab{roomclip}{Room with the same averaged checkpoint}{Room only, 39 matched test views. The change from 0.423429 to 0.317572 was selected before scoring the evaluation images.}{lrrrr}{
+Setting & PSNR (dB) & SSIM & VGG & Alex\\\midrule
+Nominal &31.845208&0.920367&0.218027&0.096596\\
+Deployment &31.921427&0.920584&0.217531&0.096080\\
+Paired change &$+0.076219$&$+0.000217$&$-0.000496$&$-0.000516$\\}
+
+\lead{How representative is the change?} Of the 39 paired PSNR scores, 14 increased, four decreased and 21 were unchanged. The median change was zero. The largest improvement, 1.80761 dB on DSCF4683.JPG, contributed 60.8\% of the summed change. The largest loss was 0.33880 dB. Removing only the largest gain leaves a positive mean of 0.03066 dB. This diagnostic retains the original decision and does not replace the reported mean.
+
+A second calculation puts calibration in perspective. As only Room changed, its contribution to the nine-scene PSNR mean was $0.076219/9=0.00847$ dB. Subtracting this from the observed DRGS advantage over FastGS leaves about 0.09442 dB. The deployment choice explains a small part of that numerical difference. This calculation leaves training-time clipping intact.
+
+\subsection{What remains unresolved}
+Three mechanisms could plausibly explain the end-to-end trade-off. First, the larger DRGS population may reproduce structures that a small model loses. Second, a fixed population may give the optimizer more time to refine existing rows. Third, the perceptual correction may preserve local patterns while accepting some pixel error. Each explanation predicts a different outcome under a controlled intervention.
+
+\mat{forks}{Experiments that would distinguish competing explanations.}{P{3cm}YY}{
+Hypothesis & Control needed & Observation that would weaken it\\\midrule
+Capacity dominates & Match the population limit and downstream training schedule & A persistent perceptual gap at comparable population and cost\\
+Redistribution helps & Fork immediately before 12K and omit only the parent--donor exchange & The unchanged population gives equal or better results at matched cost\\
+Feature range matters & Fork at 15K and hold feature frequency, RMS and optimizer fixed & Standard input alone matches the alternating ranges across new seeds\\}
+The returned block records contain work measurements without common intermediate image scores. Inferring a convergence curve from them would confuse training activity with learning progress. The proposed controls remain future experiments. In particular, neither the frequency of a gradient intervention nor the favorable final image scores identify its causal contribution.

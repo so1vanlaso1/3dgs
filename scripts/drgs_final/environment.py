@@ -59,7 +59,7 @@ def prepare():
     return str(python)
 
 
-def packages():
+def packages(require_registered=True):
     need(sys.prefix != sys.base_prefix, "setup requires isolated venv")
     required = {
         "plyfile": "plyfile",
@@ -87,7 +87,8 @@ def packages():
         for i in range(torch.cuda.device_count())
     }
     ids = {r["device"] for r in PIN["jobs"].values()}
-    need(ids <= visible, f"Expose both A6000s {ids}, got {visible}")
+    if require_registered:
+        need(ids <= visible, f"Expose both A6000s {ids}, got {visible}")
     import fused_ssim
     import triton
 
