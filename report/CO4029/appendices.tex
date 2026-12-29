@@ -1,0 +1,130 @@
+\section{Public Room reproduction}
+
+\label{replay}
+
+\subsection{Running the recorded workflow}
+
+The public replay uses the original project repository or its experiment supplement. The LaTeX source package contains the print assets and table values. Training also requires the CUDA extension, the public data and the project scripts. The environment in Chapter 5 identifies the versions used for the recorded runs.
+
+From an x64 Visual Studio developer shell with CUDA 12.8 and the project environment installed, prepare the factor-two Room data. The dataset is available from the \href{https://jonbarron.info/mipnerf360/}{Mip-NeRF 360 project page}. Run the following PowerShell commands from the project root with a fresh output directory.
+
+{\small\begin{verbatim}
+$python = '.\.venv\Scripts\python.exe'
+& $python scripts/download-room-small.py --scene room --image-factor 2
+$run = '.\report\final_report\reproduce_room.ps1'
+$blender = 'C:\Program Files\Blender Foundation\Blender 4.5\blender.exe'
+& $run -Blender $blender -Work 'results/report_room_replay'
+\end{verbatim}}
+
+The entry point supports six stages in order: Prepare, Train, Extract, Clean, Edit and Verify. Keep the same working directory when resuming. The full installation procedure and individual commands are in \texttt{report/final\_report/REPRODUCE.md}.
+
+\grid{Checkpoints for diagnosing a failed replay.}{p{.27\linewidth}Y}{Observation & First inspection}{Wrong input count & Check all 311 images and the 112,627 sparse points. Verify the factor-two calibration.\\ Empty volume & Inspect the camera inverse, cube bounds, depth mask and units before changing a threshold.\\ Missing selected patch & Compare the imported mesh bounds and the target seed with the saved extraction.}
+
+\clearpage
+
+\subsection{Evidence locations}
+
+The original experiment archive, \texttt{final\_report\_supplement.zip}, is stored alongside the earlier manuscript. Its evidence index connects the original run names to training and geometry records. The following paths are relative to the extracted project unless otherwise stated.
+
+\grid{Records underlying the main results.}{p{.27\linewidth}Y}{Result & Record}{Primary pairs & \texttt{results/week12\_comparison\_20261119/} contains the Room, Counter, Kitchen, Bonsai and matte pair JSON files. Read each policy's final metrics before rounding.\\ Allocation & \texttt{gsplat/strategy/budget.py} implements the policy. The Room component, ceiling and ranking rows are included with the LaTeX sources.\\ Per-view sensitivity & \texttt{per\_view\_rgb\_audit.json} records the image-panel comparison.\\ Repeated runs & \texttt{room\_study.json} and \texttt{followup.json} identify the replay and the seed and transfer studies.\\ Surface sensitivity & \texttt{matte\_grid.json} and \texttt{topology\_audit.json} describe depth support and raw mesh measurements.\\ Reopened asset & \texttt{room\_pipeline.json} links the replay checkpoint, extraction, cleanup and evaluated displacement.}
+
+The short JSON names above are under \texttt{report/final\_report/evidence}. The additional C3 study is documented in the project archive under \texttt{output/pdf/A07}. Its results belong to Appendix~\ref{later}.
+
+The manuscript archive excludes the private recording and training checkpoints. Reproducing the public example and independently recovering the private scene are distinct levels of access.
+
+\clearpage
+
+\section{Detailed experimental evidence}
+
+\label{details}
+
+\subsection{Workstation measurements}
+
+The timing and storage observations below apply to the primary seed-42 pairs. Extraction includes setup, rendering, fusion, export and internal checks. The final two columns report synchronized render calls per second and the checkpoint size in MiB.
+
+\records{Recorded resource use. Times are in seconds and peak tensor allocation is in GiB.}{llrrrrr}{Scene & Policy & Train & Extract & Peak & Calls/s & MiB}{runtime}
+
+The candidate's training time is lower in each recorded pair. Kitchen has the largest absolute difference, 90.4 seconds. The extraction time increases slightly for Bonsai and the museum. This is plausible because volume integration and polygon generation depend on output geometry as well as the number of Gaussians.
+
+The largest peak allocation in the reference rows is 1.707 GiB on Kitchen. Its candidate uses 1.077 GiB. These quantities exclude parts of the runtime and operating system. The values cannot specify the minimum physical memory needed for every scene.
+
+The Bonsai reference used four data workers. The candidate used zero workers and replayed the same camera order. This preserves the image comparison but confounds the timing difference. Each row describes one execution. Differences in warm-up, caching and background load remain possible. The tables support an account of the recorded workstation behavior. A hardware-independent speed claim would require repeated timings under a common measurement protocol.
+
+\clearpage
+
+\subsection{Time probes and independent repetitions}
+
+\plate{.79}{room_progress.pdf}{Room progress by update and training time}{The left panel compares optimization progress at common update counts. The right panel compares snapshots near three common training-time targets.}
+
+\records{Room time probes. Target and observed times are in seconds.}{rlrrrrrr}{Target & Policy & Time & Updates & dB & SSIM & LPIPS & Count}{room_time_rows}
+
+These time probes exclude validation. The PSNR lead rises from 0.099 to 0.513 dB. At 90 seconds the candidate has slightly worse SSIM and LPIPS.
+
+\records{Repeated Room and Garden results. The last column counts binding events.}{lrllrrrr}{Scene & Seed & Policy & dB & SSIM & LPIPS & Count & Bound}{followup_rows}
+
+The three-seed mean uses the replay for seed 42 and excludes the original pair.
+
+\clearpage
+
+\subsection{Mesh sensitivity and additional controls}
+
+Across all eight depth outputs the joint intersection contains 856,383 stable pixels. Holding this set fixed reveals a persistent depth difference even while the connectivity of the extracted mesh varies sharply.
+
+\records{Museum topology as grid resolution changes. The final column gives the largest component's share of surface area.}{rllrrr}{Grid & Policy & Triangles & Components & Boundary edges & Area share}{matte_grid_topology_rows}
+
+For A05-Abs, changing the grid from 128 to 256 raises the number of components from 695 to 2,284. At the same time the largest component grows from 66.0\% to 92.1\% of area. Many tiny pieces and a dominant connected region can coexist.
+
+\grid{Separate Room curvature experiment at seed 42. The weight is applied from update 3,000.}{Yrrrr}{Policy & Weight & PSNR (dB) & Count & Components}{B00 & 0 & 29.99812 & 831,326 & 1,241\\ B00 & 0.01 & 30.05953 & 827,764 & 1,131\\ A05-Abs & 0 & 30.73701 & 452,485 & 1,162\\ A05-Abs & 0.01 & 30.73650 & 450,398 & 1,216}
+
+The same prior reduces component count on B00 and increases it on A05-Abs. This interaction is one reason to report both controls when deciding whether to retain the prior.
+
+\clearpage
+
+\section{Inspecting the saved asset}
+
+\subsection{Coordinate and displacement checks}
+
+The public replay exports the raw surface as \texttt{raw/raw\_mesh.ply} and \texttt{raw/raw\_mesh.obj}. The editable file is \texttt{design/room\_tabletop\_edited.blend} under the run directory. Opening the editable project preserves the shape key. A plain polygon export does not by itself retain that control.
+
+In Blender, inspect the basis geometry and the shape key named \texttt{Tabletop lift (+Z)}. Evaluate the same object at weights zero and one. The selected group is \texttt{Coffee table | selected surface}. Object scale and local axes must be checked before interpreting the coordinate difference.
+
+For corresponding evaluated positions $p_i^{(0)}$ and $p_i^{(1)}$ on the same mesh, the peak lift is
+
+\begin{equation}h=\max_{i\in P}\left(p_i^{(1)}-p_i^{(0)}\right)\cdot(0,0,1)^\top,\end{equation}
+
+where $P$ denotes the selected patch. Across independently reconstructed meshes the rule is repeated on corresponding regions. Vertex identifiers are local to each mesh.
+
+\grid{Recorded public replay checks.}{Yl}{Quantity & Reopened value}{Vertices moved & 12\\ Peak displacement vector & $(0,0,0.0400000066)$\\ Reported peak in normalized units & 0.040\\ Raw and cleaned triangle counts & 119,061 and 76,971}
+
+The extra digits show floating-point storage precision. They do not imply a corresponding physical precision. The reference measurement proposed in Chapter 8 supplies the missing scale and uncertainty.
+
+\clearpage
+
+\section{Later training studies}
+
+\label{later}
+
+\subsection{Short-term recovery after structural changes}
+
+A later comparison restored the same checkpoint, optimizer and future camera order in two continuations. The native branch retained the pending refinement and subsequent schedule. The frozen branch kept optimizing existing parameters with structural changes disabled. Both used a 250,000 ceiling.
+
+\grid{Matched-time continuations in both execution orders. Timing excludes loading and score rendering.}{Ylrrr}{Scene & Branch & Seconds & Updates & PSNR (dB)}{Bonsai & Native & 26.416--26.421 & 882--896 & 27.232--27.288\\ Bonsai & Frozen & 26.412--26.418 & 928--930 & 26.233--26.241\\ Garden & Native & 17.775--17.780 & 739--764 & 25.084--25.306\\ Garden & Frozen & 17.779--17.786 & 799--802 & 24.607--24.626}
+
+\plate{.97}{refinement_recovery.png}{Image recovery after the first structural event}{Separate fixed-state comparison against a continuation that omits the event. Curves distinguish full images from regions exposed to splitting.}
+
+The native continuation leads at both matched time budgets. In the separate fixed-state study, full frames recovered to at least the no-event score in five of eight seed and fold checks at the last probe. Split-exposed regions did so in only one of eight. A global score can recover while a particular edited region remains behind.
+
+\clearpage
+
+\subsection{Sparse views and a shorter training schedule}
+
+A single DL3DV-10K scene \cite{ref16} tested the sparse-view path with 64 fitting images and 39 evaluation targets. The run used published poses and fitting-image triangulation. After 2,000 updates the model had 174,948 Gaussians, 29.703 dB PSNR, 0.94514 SSIM and 0.16299 VGG LPIPS. This verifies execution on another dataset family. A matched baseline training run is still required.
+
+The later A07 study tested a different question across nine Mip-NeRF 360 scenes. Its C3 recipe limited late structural changes, refined full images and added intermittent perceptual gradients. It compared 21,000 updates with the A0 control at 30,000 updates.
+
+\grid{A07 development-camera means across nine seed-42 scenes.}{Yrrrr}{Recipe & PSNR (dB) & SSIM & LPIPS & Time (s)}{A0, clipped & 26.1312 & 0.801101 & 0.22619 & 571.87\\ C3 & 26.3386 & 0.803493 & 0.22218 & 302.46}
+
+Training time fell by 47.1\% in that paired development experiment. Five of six additional scene and seed pairs passed. Bicycle at seed 44 missed the structural similarity criterion.
+
+On the separate official views C3 averaged 27.59304 dB, 0.81694 SSIM and 0.22119 LPIPS. It missed the initial targets of 27.65 dB, 0.820 and 0.218 respectively. The A07 archive records one GPU per scene on two RTX A6000 workers. Hardware and budgets differ from the workstation comparison. The 47.1\% saving applies only to C3 against A0 on the development protocol.
+

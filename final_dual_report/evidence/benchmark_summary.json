@@ -1,0 +1,109 @@
+{
+  "scope": "Official seed 42, full DualRangeGS, base FastGS and Graphdeco 3DGS across nine scenes, plus DualRangeGS and Graphdeco meshes for Room, Kitchen and Bonsai",
+  "history": {
+    "primary": 9,
+    "repeats": 6,
+    "quality_pass": 14,
+    "failed": [
+      [
+        "bicycle",
+        "44"
+      ]
+    ],
+    "speed": 1.8907159073311401,
+    "saving": 0.47109981138754975,
+    "official": {
+      "psnr": 27.593039242276443,
+      "ssim": 0.816940449404505,
+      "lpips_vgg": 0.22118645410440294
+    },
+    "views": 246
+  },
+  "counts": {
+    "complete": 33
+  },
+  "failures": [],
+  "aggregate": [
+    {
+      "protocol": "official",
+      "method": "DRGS",
+      "seed": 42,
+      "scenes": 9,
+      "views": 246,
+      "complete_nine": true,
+      "psnr": 27.589880461138996,
+      "ssim": 0.8167650865703173,
+      "lpips_vgg": 0.22136268802060372,
+      "lpips_alex": 0.13330918641523842,
+      "seconds": 301.3038870372208,
+      "peak_bytes": 3376364088.888889,
+      "reserved_bytes": 22522247395.555557,
+      "gaussians": 1063855.5555555555,
+      "model_bytes": 251072727.66666666,
+      "fps": 350.24777116547574,
+      "optimizer_ms": 2.0380878901867954,
+      "conflict": 0.007541680372216635
+    },
+    {
+      "protocol": "official",
+      "method": "FastGS",
+      "seed": 42,
+      "scenes": 9,
+      "views": 246,
+      "complete_nine": true,
+      "psnr": 27.486994791358875,
+      "ssim": 0.7975886594425888,
+      "lpips_vgg": 0.260903237265175,
+      "lpips_alex": 0.17356411228474067,
+      "seconds": 205.7372911729973,
+      "peak_bytes": 4589011000.888889,
+      "reserved_bytes": 6605562766.222222,
+      "gaussians": 382160.8888888889,
+      "model_bytes": 90192686.77777778,
+      "fps": 801.1493625556393,
+      "optimizer_ms": null,
+      "conflict": null
+    },
+    {
+      "protocol": "official",
+      "method": "Graphdeco",
+      "seed": 42,
+      "scenes": 9,
+      "views": 246,
+      "complete_nine": true,
+      "psnr": 27.52687254953807,
+      "ssim": 0.8163541809146314,
+      "lpips_vgg": 0.21469143272991584,
+      "lpips_alex": 0.13404487536846932,
+      "seconds": 1706.263052433671,
+      "peak_bytes": 9496071964.444445,
+      "reserved_bytes": 12991157589.333334,
+      "gaussians": 2733169.777777778,
+      "model_bytes": 645030816.5555556,
+      "fps": 105.45377987161723,
+      "optimizer_ms": null,
+      "conflict": null
+    }
+  ],
+  "work": {
+    "new_trajectories": 27,
+    "new_updates": 729000,
+    "reused": 0,
+    "mesh_arms": 6,
+    "min_pairs": 738,
+    "max_pairs": 984,
+    "proxy_gpu_hours": 3.62,
+    "estimated_peak_gib": "8\u201340 per device, external unmeasured",
+    "estimated_disk_gib": "250\u2013500 including ZIP64, check actual pilot"
+  },
+  "reused": [],
+  "robustness": {
+    "passed": 0,
+    "total": 0
+  },
+  "edits": {
+    "verified": 12,
+    "conditions": 12
+  },
+  "complete": true
+}

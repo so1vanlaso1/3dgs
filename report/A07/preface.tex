@@ -1,0 +1,41 @@
+\section*{Abstract}
+Training a scene for novel-view synthesis takes thousands of passes through a differentiable renderer. A shorter run can save time yet erase the detail that makes a reconstruction useful. This project asks how much training time can be recovered while improving three measures of image fidelity together.
+
+A07 began by measuring what happens to local errors after a change to the Gaussian population. A controlled experiment on Bonsai showed that the effect of stopping growth depended on whether opacity resets continued. Subsequent experiments compared regional scheduling with a fixed sequence of population changes and full-image refinement. The primary method, C3, uses 21,000 optimizer updates, intermittent perceptual supervision and a camera cutoff calibrated from fitting images.
+
+Across nine Mip-NeRF 360 development scenes at seed 42, mean method time fell from 571.87 to 302.46 seconds relative to the 30,000-update A0 control. Mean peak signal-to-noise ratio increased by 0.2074 dB. Structural similarity and perceptual distance improved in each scene. Five of six additional scene and seed combinations passed. Bicycle at seed 44 failed structural similarity, and all twelve follow-up treatments failed that case.
+
+A separate run trained C3 from initialization for the official split. Across 246 test views, equal weighting of the nine scenes gave 27.593 dB, 0.81694 structural similarity and 0.22119 perceptual distance. All three means improved over the local base FastGS reference. C3 used 2.79 times as many Gaussians and missed all three initial quality thresholds. The measured acceleration applies to the development comparison with A0.
+
+\textbf{Keywords}\quad Gaussian splatting, novel-view synthesis, training time, perceptual supervision, reproducibility.
+
+\section*{Acknowledgements}
+I thank \LecturerName{} for supervising this specialized project. The experiments use the Mip-NeRF 360 photographs and the open-source rendering and evaluation software cited in this report.
+\clearpage
+\begingroup\small\linespread{1.01}\selectfont\setlength{\parskip}{0pt}
+\tableofcontents\clearpage
+\listoffigures\bigskip\listoftables
+\endgroup
+\clearpage
+\section*{Reading guide}
+\begin{tabularx}{\linewidth}{@{}lY@{}}\toprule
+Term & Meaning in this study\\\midrule
+A07 & The investigation of training cost and reconstruction quality.\\
+A0 & The 30,000-update control derived from A06, evaluated on development cameras.\\
+A06 archive & Historical reconstructions scored on the official test cameras.\\
+C3 & The primary A07 recipe, recorded as \texttt{C3\_dual\_rms}.\\
+4AC & The campaign that compared C3 with alternatives and repeated the strongest candidates.\\
+4AD & The subsequent two-case screen for structural corrections.\\
+Closeout & A separate measurement of fixed C3 on the official split after development ended.\\
+K & One thousand optimizer updates when attached to a schedule position.\\
+SH & Spherical harmonics, used to represent directional color.\\
+EMA & Exponential moving average of model parameters.\\
+RMS & Root mean square.\\
+PSNR & Peak signal-to-noise ratio in decibels. Higher is better.\\
+SSIM & Structural similarity index. Higher is better.\\
+LPIPS & Learned perceptual image patch similarity, evaluated as a distance using VGG features. Lower is better.\\
+FPS & Frames rendered per second at the stated resolution.\\
+PNG & The encoded images used for the common scoring pipeline.\\\bottomrule
+\end{tabularx}
+
+Unless a table names a different reference, a signed difference subtracts the control from C3. The word \emph{pass} refers to a prespecified decision rule. A positive mean can coexist with a failed decision when a single required comparison declines.

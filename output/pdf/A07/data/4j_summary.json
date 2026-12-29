@@ -1,0 +1,9 @@
+{
+  "views": 1472,
+  "endpoints": 64,
+  "dense_growth_clip_png_vgg_minus_a0": {
+    "bicycle": 0.008464897898110502,
+    "garden": 0.01060786133720762
+  },
+  "next_step": "4K prefix diagnostic supported"
+}

@@ -1,0 +1,83 @@
+\section{Development results and failure analysis}\label{dev}
+\subsection{How the design narrowed}
+A faster run was easy to obtain by stopping early. The difficult part was preserving all three quality measures at once. Early trials on two scenes often passed a timing threshold with at least one weak image score. The subsequent campaign added cameras, seeds and scoring checks to distinguish a short schedule that worked in a pilot from one that could be used consistently.
+
+\matrixbox{Evidence that changed the design during development}{P{2.4cm}YY}{Campaign & Observation & Consequence}{
+4J--4Q & PNG replay exposed differences from trainer metrics. Three late schedules met the runtime target on both pilots. & Preserve both scoring paths and require agreement on quality.\\
+4R--4T & Seven of eighteen 4R arms passed the two-scene screen. No 4S arm passed every repeat. Four 4T arms did. & Carry the Gain9 feature direction into wider transfer tests.\\
+4U--4Y & Camera cutoff mattered indoors. The 4Y schedule reached $2.10\times$ but missed Flowers LPIPS and Counter PSNR. & Retain fitting-only calibration and examine more refinement time.\\
+4Z--4AB & Neither 4Z nor 4AA found a joint winner. Both 4AB horizons passed quality on five scenes under the revised speed objective. & Keep the 21K primary and a distinct 23K alternative.\\
+4AC--4AD & Nine primary scenes passed. One repeat remained below the structural requirement. & Close the search after the bounded correction screen.}
+
+The shift in priorities occurred before the final comparison. Earlier experiments asked for both speed and quality as hard requirements. For 4AC and 4AD, quality determined acceptance and the twofold goal became advisory. Applying that revised rule retrospectively to label earlier campaigns successful would erase the reason for changing the design.
+
+\topic{Paired training cost on nine scenes}
+\results{Development scores for C3 and paired method times at seed 42}{lrrrrrrr}{Scene & Views & PSNR & SSIM & LPIPS & A0 (s) & C3 (s) & Factor}{dev}
+
+\begingroup\linespread{1.07}\selectfont\chart{seconds}{Paired training time by scene}{Each line joins two measurements for the same scene and seed. C3 is on the left and the A06 control A0 is on the right. Both include the training work inherited from earlier stages.}
+
+Mean method time fell from 571.87 to 302.46 seconds. The difference of 269.41 seconds per scene corresponds to about 40.4 minutes of serial method time across the nine fits. The ratio of means is $1.8907\times$. Treehill alone crossed $2\times$. Counter had the smallest factor, $1.76\times$.
+
+The step count fell by 30\%. Time fell further because the charged cost per update also declined, from 19.1 to 14.4 ms including calibration.\endgroup
+
+\topic{Which scenes gained quality?}
+\matrixbox{Equal-scene development means over 216 cameras}{Yrrrr}{Method & PSNR & SSIM & LPIPS & Count (M)}{
+A0 with clipping & 26.1312 & 0.801101 & 0.22619 & 1.135\\
+C3 at 21K & 26.3386 & 0.803493 & 0.22218 & 1.047\\
+Change & $+0.2074$ & $+0.002392$ & $-0.00401$ & $-0.0874$}
+
+\chart{development}{Development changes and the twofold timing goal}{The first three panels subtract clipped A0 from C3. Green indicates a favorable change. The last panel shows the time ratio on a restricted axis around the twofold goal. Orange indicates a ratio below the goal.}
+
+Room and Bonsai gained 0.461 and 0.429 dB. The four indoor scenes averaged a gain of 0.302 dB compared with 0.132 dB outdoors. Garden gained only 0.074 dB. The narrowest improvement in LPIPS occurred in Flowers. These differences explain why a screen limited to the strongest interior scenes would give an incomplete picture.
+
+All nine cases passed the three scoring paths. All 216 single-camera omissions preserved a quality pass for the corresponding scene. The latter result addresses the influence of a single photograph. The additional seeds below address variability in the training process.
+
+The average population fell by 87,441 Gaussians. Local 1080p throughput increased from 296.8 to 308.6 FPS. Mean reported C3 peak allocation was 2.93 GiB, with a maximum of 4.54 GiB.
+
+\topic{What did the extra feature calls buy?}
+All six loss variants use Bicycle, Bonsai, Flowers and Garden. Compare rows within each table because the scene lists differ.
+
+\results{Matched loss variants on four scenes}{lrrrr}{Treatment & PSNR & SSIM & LPIPS & Seconds}{loss}
+
+C0 and C1 change the input range alone. Their mean PSNR differs by about 0.001 dB. Adding RMS to the dual-range objective raises PSNR by 0.05465 dB while lowering SSIM by 0.000199. The four-scene data give no reason to describe the RMS term as an improvement in every dimension.
+
+C4 removes features after 15K. It saves 11.92 seconds relative to C3 while increasing perceptual distance by 0.00324. C5 uses features every fourth update. It gives back about half the saved time and recovers part of the LPIPS loss. This comparison provides direct evidence for retaining intermittent feature supervision when perceptual quality matters.
+
+\results{Alternatives with complete nine-scene coverage at seed 42}{lrrrr}{Treatment & PSNR & SSIM & LPIPS & Seconds}{variants}
+
+Gated growth permits another edit after recovery. It reduces mean PSNR by about 0.021 dB compared with C3. Updating higher-order color every fourth step, labelled sh4, saves about 1.2\%. The 23K continuation buys a 0.00087 LPIPS reduction for 30 more seconds. All four rows produce the same nine primary passes and five repeat passes. C3 remains the prespecified primary, even though the longer run has a better mean perceptual score.
+
+\topic{Why the regional controller was set aside}
+The initial hypothesis was that recently disturbed regions would benefit more from additional computation. A meaningful test gives a simpler controller the same number of feature opportunities. Otherwise an apparent benefit could arise from performing more optimization work.
+
+In the two-scene 4AC comparison, the fixed sparse control C5 uses a feature opportunity every fourth step. Spatial alternatives select patches randomly or rank them by error, structural disagreement or progress. Other variants incorporate estimated improvement, cost, gradient conflict, recovery and the remaining budget. All nine routing variants had worse mean LPIPS than C5 over Bicycle and Bonsai.
+
+\matrixbox{Why progress in a patch is difficult to attribute}{P{4.3cm}Y}{Observation & Interpretation}{
+A treated patch improves at its next visit. & The intervention may have helped. Updates from intervening cameras can affect the same Gaussians.\\
+An untreated patch improves too. & Shared primitives can transmit a change across the apparent treatment boundary.\\
+Large errors persist. & The selected feature direction may have little control over the underlying structure.\\
+A hard patch is cheap to revisit. & Cost per visit alone says little about the improvement per second.}
+
+A patch experiment needs a counterfactual prediction of what would have happened without the extra update. Comparing treated and untreated regions in the same evolving scene provides an imperfect approximation. They can overlap in the parameter space even when their pixels are disjoint.
+
+The practical conclusion is narrower than the original hypothesis. The measured case for C3 comes from the complete training recipe against A0. The regional controller did not earn a role in the reported method. This distinction also prevents the quality gain from being attributed to a component absent from the final run.
+
+\topic{The failed repeat on Bicycle}
+\results{C3 changes from clipped A0 on the six additional pairs}{lrrrrrl}{Scene & Seed & $\Delta$PSNR & $\Delta$SSIM & $\Delta$LPIPS & Factor & Quality}{repeat}
+
+The six repeats average $+0.105$ dB, $+0.000849$ SSIM and $-0.00495$ LPIPS. Bicycle 44 nevertheless lost 0.000334 clipped trainer SSIM and 0.000312 PNG SSIM. Its native comparisons passed. Both structural declines concern the same camera set.
+
+\chart{repeat}{Bicycle at seed 44, ordered by SSIM change}{Each bar represents one camera. Fourteen of 22 differences are negative. The dashed line is the mean. Sorting by change exposes the range without implying a camera trajectory.}
+
+The largest declines came from cameras 8734, 8873 and 8745. Removing any one camera left the quality rule unsatisfied. The earlier Gain9 configuration had passed this case by 0.000078 PNG SSIM, but gave smaller PSNR and LPIPS gains. Switching to it only for this seed would use the observed outcome to choose the model.
+
+\topic{The last twelve interventions}
+The 4AD screen tested whether a change aimed at structural agreement could recover Bicycle 44 without losing Flowers 42. Each treatment ran on both cases. The table gives signed changes from clipped A0. A positive Flowers SSIM entry alone is insufficient for a pass.
+
+\results{Screening changes on Bicycle 44 and Flowers 42}{lrrrr}{Intervention & Bicycle dB & Bicycle SSIM & Bicycle LPIPS & Flowers SSIM}{screen}
+
+Six treatments passed Flowers and none passed Bicycle. Release removed the RMS term for the final 2K. It came closest, with a 0.000097 PNG SSIM deficit and a 0.000119 clipped trainer deficit. Only three of its 22 single-camera omissions produced a quality pass. Neither fixed near-plane setting restored the missing PNG improvement.
+
+The orthogonal treatment projected a structural gradient in $16\times16$ blocks. PSNR dropped by 3.20 dB on Bicycle and 3.57 dB on Flowers. The image-space argument in Section~\ref{method} explains why a local constraint offers no general guarantee after rasterization and optimization. The records do not establish the precise cause of the loss.
+
+The screen stopped after 24 continuations. No candidate advanced to confirmation or automatic official testing. The separate benchmark in the following section measures the original C3 recipe and leaves this decision intact.

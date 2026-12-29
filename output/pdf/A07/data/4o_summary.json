@@ -1,0 +1,12 @@
+{
+  "development_only": true,
+  "historical_a0": true,
+  "matched_is_diagnostic": true,
+  "quality_pass_both": [],
+  "speed_pass_both": [
+    "plain",
+    "structure",
+    "contrast"
+  ],
+  "strict_pass_both": []
+}

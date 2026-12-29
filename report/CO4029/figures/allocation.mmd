@@ -1,0 +1,27 @@
+---
+config:
+  theme: base
+  themeVariables:
+    fontFamily: Arial
+    fontSize: 20px
+    lineColor: "#4f5d75"
+    edgeLabelBackground: "#ffffff"
+  flowchart:
+    wrappingWidth: 350
+    nodeSpacing: 36
+    rankSpacing: 34
+    padding: 10
+    curve: linear
+---
+flowchart TD
+    B{"Free slots?"}
+    B -->|None| F["Prune"]
+    B -->|Available| C{"Demand<br/>exceeds slots?"}
+    C -->|No| D["Split all"]
+    C -->|Yes| G["Rank, then split"]
+    D --> F
+    G --> F
+    classDef focal fill:#faeee9,stroke:#bf4520,color:#2d3142
+    classDef default fill:#f5f5f5,stroke:#4f5d75,color:#2d3142
+    class C focal
+

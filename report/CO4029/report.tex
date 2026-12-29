@@ -1,0 +1,103 @@
+% CO4029. Compile with tectonic report.tex from this directory.
+% Based on report/samplereport.tex with the CO4029 page and type settings.
+\RequirePackage{fix-cm}
+\documentclass[12pt,a4paper]{article}
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\usepackage{amsmath,amssymb,array,booktabs,tabularx,graphicx,float,fancyhdr,caption,xcolor}
+\usepackage[top=2cm,bottom=2cm,left=3cm,right=2cm]{geometry}
+\usepackage[hidelinks]{hyperref}
+\definecolor{ink}{HTML}{154C62}
+\newcommand{\reftitle}[2]{\href{#1}{\textcolor{ink}{\textquotedblleft#2\textquotedblright}}}
+\newcommand{\UniversityLineOne}{VIETNAM NATIONAL UNIVERSITY HO CHI MINH CITY}
+\newcommand{\UniversityLineTwo}{HO CHI MINH CITY UNIVERSITY OF TECHNOLOGY}
+\newcommand{\FacultyName}{FACULTY OF COMPUTER SCIENCE AND ENGINEERING}
+\newcommand{\ReportCourse}{Specialized Project (CO4029)}
+\newcommand{\ReportTitle}{Improving 3D Gaussian Splatting with Polygon Mesh Extraction for Space Reconstruction and 3D Object Design}
+\newcommand{\StudentName}{Nguyễn Vũ Long}
+\newcommand{\LecturerName}{Nguyễn Tuấn Khôi}
+\newcommand{\CourseFooter}{CO4029 -- HK261}
+\newcommand{\LogoFile}{figures/hcmut-logo.png}
+\hypersetup{pdftitle={\ReportTitle},pdfauthor={\StudentName},pdflang={en},pdfsubject={CO4029 Specialized Project, HK261-DAGD1-578}}
+\input{template}
+\setlength{\headsep}{10pt}
+\setlength{\footskip}{22pt}
+\setcounter{tocdepth}{2}
+\setcounter{secnumdepth}{3}
+\counterwithin{figure}{section}
+\counterwithin{table}{section}
+\counterwithin{equation}{section}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlength{\emergencystretch}{2em}
+\linespread{1.34}
+\renewcommand{\arraystretch}{1.19}
+\raggedbottom
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\captionsetup{hypcap=false,font=small,labelfont=bf,justification=raggedright,singlelinecheck=false,skip=5pt}
+\captionsetup[table]{position=top}
+\newcommand{\plate}[4]{\par\medskip\begin{minipage}{\linewidth}\centering
+\includegraphics[width=#1\linewidth,height=.42\textheight,keepaspectratio]{figures/#2}\par
+\captionof{figure}[#3]{#4}\label{fig:#2}\end{minipage}\par\medskip}
+\newcommand{\grid}[4]{\par\medskip\begin{minipage}{\linewidth}\small
+\captionof{table}{#1}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{@{}#2@{}}\toprule #3\\\midrule #4\\\bottomrule\end{tabularx}\end{minipage}\par\medskip}
+\makeatletter
+\newcommand{\rows}[1]{\@@input data/#1.tex }
+\makeatother
+\newcommand{\records}[4]{\par\medskip\begin{minipage}{\linewidth}\small
+\captionof{table}{#1}\setlength{\tabcolsep}{2.5pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}#2@{}}\toprule #3\\\midrule\rows{#4}\bottomrule\end{tabular*}\end{minipage}\par\medskip}
+\newcommand{\lead}[1]{\textbf{#1}\enspace}
+\newcommand{\front}[1]{\section*{#1}\addcontentsline{toc}{section}{#1}}
+\begin{document}
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+\begin{center}
+\textbf{\UniversityLineOne}\\[1mm]
+\textbf{\UniversityLineTwo}\\[1mm]
+\textbf{\FacultyName}
+\vspace{1.2cm}
+
+\includegraphics[width=3cm]{\LogoFile}
+
+\vspace{1.4cm}
+\begin{tabular}{p{.89\linewidth}}
+{\Large\bfseries\ReportCourse}\\[6mm]\hline
+\\[-1mm]
+{\raggedright\large\bfseries\ReportTitle\par}\\[3mm]\hline
+\end{tabular}
+
+\vspace{1.25cm}
+\begin{tabular}{ll}
+\textbf{Supervisor} & \LecturerName, MSc\\
+\textbf{Major} & Computer Science\\
+\textbf{Project code} & HK261-DAGD1-578\\
+\textbf{Council} & 18CC\\
+\textbf{Student} & \StudentName\quad 2352696\\
+\textbf{Email} & \href{mailto:long.nguyenty@hcmut.edu.vn}{long.nguyenty@hcmut.edu.vn}
+\end{tabular}
+\vfill
+\textbf{Ho Chi Minh City, January 2027}
+\vspace{1cm}
+\end{center}
+\end{titlepage}
+\pagenumbering{roman}
+\hypersetup{pageanchor=true}
+\fancyfoot[R]{\scriptsize\ttfamily Page \thepage}\input{front}
+\clearpage\pagenumbering{arabic}\fancyfoot[R]{\scriptsize\ttfamily Page \thepage/\pageref*{LastPage}}
+\input{01-introduction}
+\clearpage\input{02-requirements}
+\clearpage\input{03-research}
+\clearpage\input{04-method}
+\clearpage\input{05-protocol}
+\clearpage\addtocontents{toc}{\protect\newpage}\input{06-results}
+\clearpage\input{07-conclusions}
+\clearpage\input{08-next-phase}
+\clearpage\phantomsection\addcontentsline{toc}{section}{References}
+{\small\linespread{1.02}\selectfont\setlength{\parskip}{0pt}\input{references}}
+\clearpage\appendix
+\input{appendices}
+\label{LastPage}
+\end{document}
+

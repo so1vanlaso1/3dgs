@@ -1,0 +1,37 @@
+\section{Reproducibility record}\label{audit}
+The reported measurements come from the DRGS experimental records \cite{drgs}. The following files are distributed alongside the LaTeX source in the data directory. The scripts regenerate the numerical exhibits from stored measurements. They do not train models.
+
+\matrixbox{Evidence used to reconstruct the comparisons}{P{6.5cm}Y}{Record & Use}{
+\texttt{stage2\_comparisons.csv} & Match the four 30K Bonsai arms by update count.\\
+\texttt{stage3e\_differences.csv} & Inspect the early regional pilot.\\
+\texttt{c3\_pairs.csv} & Separate the nine main cases from the six repeats. Recompute the ratio of mean times.\\
+\texttt{paired\_views.csv} & Select C3 and check 345 development observations, including Bicycle 44.\\
+\texttt{4ac\_comparisons.csv} & Restrict loss comparisons to four common scenes and final alternatives to all nine.\\
+\texttt{4ad\_screen.csv} & Inspect the two cases for each of twelve treatments.\\
+\texttt{official\_pairs.csv} & Match the 246 camera names and decoded target hashes to both historical records.\\
+\texttt{a06\_official.csv}, \texttt{fastgs\_official.csv} & Recompute differences from archived scores.\\
+\texttt{official\_scenes.csv} & Verify per-scene means, method time, peak allocation, population and FPS.\\
+\texttt{archive\_index.csv} & Identify historical review archives by digest.}
+
+The official runner revision begins with \texttt{ef374428c30d}. The archived benchmark file is
+\newline\texttt{review\_closeout.zip}. Its SHA-256 digest is printed below in two consecutive halves.
+
+{\ttfamily\small 975e1bdb0e70e83850ff303b4e8a9390\\3cc8389f71003f874f17e9af8a37d21c}
+
+The gallery that follows retains the first, middle and last official camera of every scene. Each image pair displays the reference on the left. The three numbers below it give PSNR in dB, SSIM and VGG LPIPS in that order. The gallery illustrates 27 of the 246 scored views.
+
+
+\topic{Mapping the report to the experiment records}
+A0 denotes the 30K development control derived from A06. A06 archive denotes the previous official system. A05-Abs supplied the earlier Room mesh. In the Bonsai factorial study, the four rows in order are A0 through A3.
+
+The loss table lists C0 through C5 in order. C3 is DRGS, C4 disables late features and C5 uses sparse refinement. The reduced frequency alternative is sh4. The 4AC study tested robustness and alternatives. The 4AD study tested structural corrections. The archive calls the final benchmark the closeout.
+
+\matrixbox{Evidence that changed the design during development}{P{2.4cm}YY}{Campaign & Observation & Consequence}{
+4J--4Q & PNG replay exposed differences from trainer metrics. Three late schedules met the runtime target on both pilots. & Preserve both scoring paths and require agreement on quality.\\
+4R--4T & Seven of eighteen 4R arms passed the two-scene screen. No 4S arm passed every repeat. Four 4T arms did. & Carry the Gain9 feature direction into wider transfer tests.\\
+4U--4Y & Camera cutoff mattered indoors. The 4Y schedule reached $2.10\times$ but missed Flowers LPIPS and Counter PSNR. & Retain fitting-only calibration and examine more refinement time.\\
+4Z--4AB & Neither 4Z nor 4AA found a joint winner. Both 4AB horizons passed quality on five scenes under the revised speed objective. & Keep the 21K primary and a distinct 23K alternative.\\
+4AC--4AD & Nine primary scenes passed. One repeat remained below the structural requirement. & Close the search after the bounded correction screen.}
+
+The shift in priorities occurred before the final comparison. Earlier experiments asked for both speed and quality as hard requirements. For 4AC and 4AD, quality determined acceptance and the twofold goal became advisory. Applying that revised rule retrospectively to label earlier campaigns successful would erase the reason for changing the design.
+

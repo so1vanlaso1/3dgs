@@ -1,0 +1,57 @@
+\section{Requirements and acceptance tests}
+
+\subsection{Users, inputs and outputs}
+
+A researcher needs a comparison that can be repeated from a known starting point. A designer needs an asset whose geometry can be selected and changed. They share the scene but inspect different artifacts. For the researcher, a camera list with a different order can invalidate a comparison. For the designer, an apparently successful export may still fail if the selected surface is disconnected.
+
+\grid{Inputs and deliverables for each use case.}{p{.2\linewidth}YY}{User & Required input & Deliverable}{Researcher & Calibrated images, sparse points, split identities and a training configuration. & Paired checkpoints, evidence of matched inputs and target-level scores.\\ Designer & A polygon surface, a visible target region and an explicit coordinate system. & An editable project and a separate record of the evaluated displacement.\\ Reviewer & A scene identifier, configuration and run record. & A trace from the initial state through the saved and reopened output.}
+
+The public route begins with an existing camera solution. The local route first needs an association between images, depth and poses. The common interface is a set of fitting cameras, a separate set of evaluation cameras and points expressed in the same coordinates.
+
+The following register makes eight requirements explicit. The identifiers remain fixed in the acceptance review in Section~\ref{accept}. The register organizes the available evidence retrospectively. It does not turn a development comparison into a preregistered test.
+
+\clearpage
+
+\subsection{Functional requirements}
+
+\lead{R1. Prepare a registered scene.} Each selected image must resolve to one usable camera record. The image size must agree with its calibration after resizing. Fitting and evaluation image identifiers must be disjoint. Local fitting depth must exclude the reserved observations.
+
+\lead{R2. Train a matched pair.} Store the initial-state digest, the ordered training frame sequence, the evaluation target hashes and the number of completed updates. Compare each field within the pair. A shared seed alone cannot establish that the two methods saw the same sequence.
+
+\grid{Controls for accepting a pair before interpreting its scores.}{YY}{Potential mismatch & Required response}{Changed intrinsics after resizing & Recompute the scale factors using the realized image dimensions.\\ Overlapping fitting and evaluation IDs & Reject the split and regenerate the affected pair.\\ Different initial states or camera order & Treat the runs as unmatched until replayed with common inputs.\\ Different decoded targets & Resolve the image identity or decoding discrepancy before scoring.}
+
+These checks address different sources of bias. Two renderers can use the same file name yet receive different arrays if one applies a second resize. A target hash can expose that change. Conversely, matching target hashes says nothing about whether one arm received more updates. The training record closes that gap.
+
+Each completed pair must also identify the post-update checkpoint used for extraction. An intermediate checkpoint would break the connection between the reported image scores and the mesh.
+
+\clearpage
+\subsubsection{Functional outputs from the learned scene}
+
+\lead{R5. Extract a polygon surface.} Each final model must yield an export with finite vertices, nonempty faces and valid vertex references. Reload the polygon file and compare counts. Record connected components and edges incident to only one face. A reload is evidence of file usability, while an exhaustive index check requires an explicit validation record.
+
+\lead{R6. Measure depth agreement.} At each reserved museum view, identify stable reference pixels and measure how many receive a prediction. Compare methods on common valid support and report the median absolute discrepancy in centimetres. Retain the sign of the residual to diagnose systematic offsets.
+
+\lead{R7. Save a local change.} Select a connected patch associated with a specified ray or geometric seed. Record its displacement, close the application and evaluate the reopened mesh. A viewport screenshot cannot detect a change that disappears when the process exits.
+
+\grid{Evidence needed at the mesh and editor interfaces.}{p{.24\linewidth}Y}{Artifact & Inspection}{Raw mesh & Read vertex and face arrays, then inspect topology before any repair.\\ Depth map & Record reference support, valid predictions and the intersection used for error.\\ Edited project & Compare the evaluated displacement vector with the command and preserve the numerical check.}
+
+R5 and R7 deliberately allow open boundaries. A local tabletop operation requires a usable patch. A requirement for a closed solid would introduce a different reconstruction task and additional tests for holes, orientation and intersections.
+
+\clearpage
+
+\subsection{Quality and reproducibility requirements}
+
+\lead{R3. Reduce representation size.} Let $N_B$ and $N_A$ denote the final counts for the reference and candidate. Report the reduction for each scene as
+
+\begin{equation}r_N=100\left(1-\frac{N_A}{N_B}\right)\%.\end{equation}
+
+A positive value meets the count criterion. File size must be measured separately because stored fields and serialization overhead can differ. Peak memory must also be observed separately because temporary buffers depend on the camera and renderer.
+
+\lead{R4. Preserve view quality.} The primary descriptive test asks whether candidate mean PSNR is at least as high as the reference for each scene. SSIM, LPIPS and the distribution of view differences provide additional checks. A positive mean alongside perceptual regressions warrants a qualified result.
+
+\lead{R8. Repeat the public example.} Start with the public Room inputs, reproduce the training and extraction stages, then repeat the tabletop operation. Record numerical differences and any change in selected patch size. Exact triangle identities are meaningful only when both meshes have the same indexing.
+
+\grid{Interpretation of the acceptance review.}{p{.21\linewidth}Y}{Status & Meaning}{Met & The retained evidence demonstrates the stated check.\\ Partial & At least one part is supported and another remains open.\\ Failed & A recorded test contradicts the requirement.\\ Unverified & The necessary evidence is unavailable.}
+
+The same standard applies to an attractive rendering and a poor one. A missing measurement remains open even when the image looks convincing.
+

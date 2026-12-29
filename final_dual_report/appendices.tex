@@ -1,0 +1,28 @@
+\section{Reproduction settings}\label{sec:settings}
+The table records the active settings of the evaluated path. The base configuration also contains defaults for longer experiments. The final runner overrides those where required. The official fit records identify the effective optimizer groups and endpoint for each scene.
+
+\mat{recipe}{Settings for the final DRGS image and surface procedures.}{p{4.1cm}Y}{
+Group & Setting\\\midrule
+Input and sampling & Seed 42, one full image per update, ordered test stride eight, shuffled fitting epochs. Pinhole intrinsics, normalized scene, fixed poses.\\
+Representation & Sparse initialization, initial opacity 0.1, initial scale multiplier 1. SH degree increases every 1,000 indices to three. Packed rendering, projected covariance offset 0.3.\\
+Initial Adam rates & Center $0.00016s$, log scale 0.005, quaternion 0.001, opacity 0.05, constant color 0.0025 and higher-order color 0.000125. Here $s$ is scene scale.\\
+Optimizer & $\beta_1=0.9$, $\beta_2=0.999$, $\epsilon=10^{-15}$. Position factor $0.01^{i/30000}$ before final taper. Triton from index 601.\\
+Formation & Indices 600 to 11,900 every 100. Absolute gradient threshold 0.0008, opacity floor 0.005. Split $d=0.45$, opacity multiplier 0.6. Resets at 3K and 6K.\\
+Visibility & Initial near 0.01, fitted band at 9K. Compare $b$ and $0.75b$ on fitting cameras with two guarded criteria after export.\\
+Refinement & Redistribute up to 0.4\% at 12K. Scale, opacity and rotation rate multiplier 1.6. Pair directional SH gradients with rate factor $\sqrt{2}$. See Equation~\ref{eq:loss}.\\
+Features & Standard calls from 14K, alternating ranges from 15K, period two. Maximum side 384, block side eight, gain nine. VGG16 weights \file{vgg16-397923af.pth}.\\
+Export & EMA period eight, half-life 64, 1,800-update cosine taper. Save \file{ema_21000.pt}.\\
+Geometry & 64 fitting views, quarter dimensions, opacity above 0.7, depth below $8s$, grid cap 192, truncation four voxels. Blender 4.3.2, tolerance $2\times10^{-6}s$.\\}
+\clearpage
+\section{Provenance and evidence index}\label{sec:provenance}
+The master return is \file{drgs_final_review.zip}. Registration \file{673aa8fe} identifies the original campaign. The official DRGS fits used \file{ebc048fd}. The resumed external jobs used \file{8435587b}, with FastGS \file{44e02a5c} and Graphdeco \file{54c035f7}. The renderer compatibility patch supplies the missing C and C++ fixed-width integer headers. The archive includes the source snapshot, patches and full identifiers.
+
+\mat{evidence}{Evidence locations in the master return and electronic supplement.}{p{3.6cm}Y}{
+Question & File or location\\\midrule
+Final scope & \file{run_scope.json}, \file{benchmark_runs.csv} and \file{benchmark_summary.json}. The history block belongs to earlier development work.\\
+Image quality & \file{benchmark_per_view.csv}, \file{benchmark_per_scene.csv} and \file{benchmark_aggregate.csv}. The view table names each reference--prediction PNG pair.\\
+Timing and memory & \file{benchmark_timing.csv}, \file{benchmark_resources.csv}, fit telemetry and worker wall records. Derived means in \file{quality_cost_five.csv}.\\
+Training path & Under \file{runs/official/} follow scene, seed 42 and method. Inspect \file{fit/identity.json}, \file{fit/fit.json}, \file{fit/growth.json} for DRGS and \file{score/scores.json} for renderings.\\
+Mesh and editing & Under \file{runs/mesh/} follow scene, seed 42, method and \file{mesh/}. The matched and deployed folders hold depth arrays, PLY meshes, \file{edited.blend} and create, reopen and verification records.\\
+Derived tables & The supplement's \file{evidence/} directory contains the active split, five-scene timings, training blocks, DRGS diagnostics, Room clipping differences and mesh parent links.\\}
+The project source uses the historical identifier A07. The final runner in \file{scripts/drgs_final/} separates internal fitting, external instrumentation, scoring, geometry and editing. The effective configuration combines \file{frozen.json} with \file{a07_quality_config.json}. The editable diagrams embed their examples. The crop coordinates and local measurements accompany the source in \file{visual_selection.csv} and \file{edit_inspections.csv}. No additional optimization or new image scoring is needed to compile the manuscript.

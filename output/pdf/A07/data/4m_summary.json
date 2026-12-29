@@ -1,0 +1,13 @@
+{
+  "development_only": true,
+  "historical_prefix_charged": true,
+  "quality_pass_both": [],
+  "speed_pass_both": [],
+  "strict_pass_both": [],
+  "bicycle_early_structural_gain": false,
+  "garden_30k_quality_preserved": true,
+  "reset_followup": false,
+  "benchmark_candidates": [
+    "triton"
+  ]
+}

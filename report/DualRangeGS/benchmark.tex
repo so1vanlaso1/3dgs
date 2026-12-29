@@ -1,0 +1,93 @@
+\section{Results and evaluation}\label{dev}
+\subsection{Training efficiency on matched scenes}
+The 21,000-update schedule reduced mean training time by 47.1\% and improved all three quality measures on the nine primary development cases.
+\results{Development scores for DRGS and paired method times at seed 42}{lrrrrrrr}{Scene & Views & PSNR & SSIM & LPIPS & Base (s) & DRGS (s) & Factor}{dev}
+
+\begingroup\linespread{1.07}\selectfont\begin{figure}[H]\centering\includegraphics[width=.81\linewidth]{seconds}\caption[Paired training time by scene]{Matched scenes, with DRGS on the left and the 30K baseline on the right.}\end{figure}
+
+Mean time fell from 571.87 to 302.46 seconds, a $1.89\times$ speedup. Only Treehill reached $2\times$. Counter had the smallest gain at $1.76\times$. Updates fell by 30\% and mean cost per update fell from 19.1 to 14.4 ms including calibration.\endgroup
+
+\topic{Which scenes gained quality?}
+\matrixbox{Equal-scene development means over 216 cameras}{Yrrrr}{Method & PSNR & SSIM & LPIPS & Count (M)}{
+30K baseline & 26.1312 & 0.801101 & 0.22619 & 1.135\\
+DRGS at 21K & 26.3386 & 0.803493 & 0.22218 & 1.047\\
+Change & $+0.2074$ & $+0.002392$ & $-0.00401$ & $-0.0874$}
+
+\chart{development}{Development changes and the twofold timing goal}{The first three panels subtract the clipped baseline from DRGS. Green indicates a favorable change. The last panel shows the time ratio on a restricted axis around the twofold goal. Orange indicates a ratio below the goal.}
+
+Room and Bonsai gained 0.461 and 0.429 dB. The four indoor scenes averaged a gain of 0.302 dB compared with 0.132 dB outdoors. Garden gained only 0.074 dB. The narrowest improvement in LPIPS occurred in Flowers. These differences explain why a screen limited to the strongest interior scenes would give an incomplete picture.
+
+All nine cases passed the three scoring paths. All 216 single-camera omissions preserved a quality pass for the corresponding scene. The latter result addresses the influence of a single photograph. The additional seeds in Chapter~\ref{abl} address variability in the training process.
+
+The average population fell by 87,441 Gaussians. Local 1080p throughput increased from 296.8 to 308.6 FPS. Mean reported DRGS peak allocation was 2.93 GiB, with a maximum of 4.54 GiB.
+
+\topic{Official Mip-NeRF 360 benchmark}\label{official}
+The final measurement used the same DRGS schedule on all nine scenes at seed 42. Fresh fitting used every non-test camera. The official reference images entered only during scoring. The comparison with historical local methods uses identical decoded targets. Published results provide a second point of reference at the precision reported by their authors.
+
+\matrixbox{Official reconstruction quality with equal weight per scene}{Yrrr}{Method & PSNR $\uparrow$ & SSIM $\uparrow$ & LPIPS $\downarrow$}{
+Previous system & 27.401 & 0.8160 & 0.2248\\
+FastGS local & 27.475 & 0.7974 & 0.2613\\
+FastGS published \cite{fast} & 27.560 & 0.7970 & 0.2610\\
+\textbf{DRGS} & \textbf{27.593} & \textbf{0.8169} & \textbf{0.2212}\\
+FastGS-Big published \cite{fast} & 27.930 & 0.8200 & 0.2160}
+
+\textbf{DRGS surpassed base FastGS on all three averages.} Relative to local FastGS the gains were 0.11810 dB and 0.01951 SSIM, with LPIPS lower by 0.04008. Relative to the rounded published base values they were 0.03304 dB, 0.01994 SSIM and 0.03981 lower LPIPS. The small PSNR margin over the paper should be read at the precision of the published table.
+
+The larger FastGS-Big reference leads by 0.33696 dB and 0.00306 SSIM with a 0.00519 advantage in LPIPS. The local Big record has a scored endpoint only on Bonsai, so no nine-scene local Big row can be constructed.
+
+\topic{How the result varies across scenes}
+\results{Official DRGS scores and resources on 246 test cameras}{lrrrrrrr}{Scene & Views & PSNR & SSIM & LPIPS & Time (s) & FPS & Gaussians}{test}
+
+\chart{official}{DRGS relative to local FastGS on the official cameras}{Values subtract the local FastGS metric from DRGS. Green indicates an improvement. Negative LPIPS changes favor DRGS. PSNR declines in four scenes despite the higher overall mean.}
+
+DRGS improved SSIM and LPIPS in all nine scenes and PSNR in five. The five outdoor scenes averaged a gain of 0.242 dB. Indoors the mean difference was $-0.037$ dB. Room was the only indoor scene with higher PSNR than local FastGS.
+
+Treehill has the largest PSNR loss, 0.326 dB, yet its LPIPS falls by 0.08238. The difference in metric rankings matters in practice. For a task sensitive to pixel values, the average perceptual improvement cannot compensate automatically for Treehill's lower PSNR.
+
+\topic{Comparison with the previous reconstruction system}
+The previous system’s scores use the official cameras. This comparison answers whether the project improved the earlier reconstruction system under the final evaluation protocol. The matched timing result in Section~5.1 addresses a separate development split.
+
+\chart{archive}{DRGS relative to the previous system on the official cameras}{Each row uses the same target cameras for both methods. Flowers loses SSIM and LPIPS. Treehill loses SSIM. All nine PSNR changes favor DRGS.}
+
+The average differences were $+0.19200$ dB, $+0.000981$ SSIM and $-0.003660$ LPIPS. DRGS improved PSNR in nine scenes, SSIM in seven and LPIPS in eight. The indoor gain in PSNR was 0.265 dB. The structural and perceptual margins are smaller against the previous system than against base FastGS. The choice of comparator therefore changes the size and the consistency of the benefit.
+
+\matrixbox{Registered official thresholds and final measurements}{Yrrrl}{Tier & PSNR & SSIM & LPIPS & Outcome}{
+Initial & 27.650 & 0.820 & 0.218 & Missed\\
+Competitive & 27.900 & 0.825 & 0.210 & Missed\\
+Stretch & 28.000 & 0.830 & 0.200 & Missed\\
+DRGS measured & 27.593 & 0.81694 & 0.22119 & Recorded}
+
+The initial tier required another 0.05696 dB, 0.00306 SSIM and a reduction of 0.00319 LPIPS. The project cleared the base comparison while falling short of its own higher thresholds.
+
+\newcommand{\compareview}[6]{\subsubsection{#1}
+\begin{figure}[H]\centering
+\includegraphics[width=.92\linewidth]{#2_a06.png}\par
+{\small Reference photograph \hfill Previous system, #4 dB}\par
+\includegraphics[width=.92\linewidth]{#2_fastgs.png}\par
+{\small Reference photograph \hfill FastGS, #5 dB}\par
+\includegraphics[width=.92\linewidth]{#3.png}\par
+{\small Reference photograph \hfill DRGS, #6 dB}
+\caption[#1]{The middle official camera in the ordered list. Each row pairs the same target with a different rendering. Scores are per-view PSNR.}
+\end{figure}}
+\topic{Qualitative rendering comparisons}
+\compareview{Room, camera DSCF4819.JPG}{room}{room19}{30.18}{30.18}{30.70}
+The two historical methods agree to two decimal places. DRGS gains about half a decibel here. The full Room gain over FastGS is smaller at 0.268 dB.
+\clearpage\compareview{Bonsai, camera DSCF5709.JPG}{bonsai}{bonsai18}{32.21}{32.61}{32.66}
+DRGS narrowly leads on this image. Over all 37 Bonsai cameras, FastGS leads by 0.161 dB. The change of ranking illustrates the risk of drawing a scene-level conclusion from one picture.
+\clearpage\compareview{Bicycle, camera \_DSC8776.JPG}{bicycle}{bicycle12}{26.47}{25.86}{26.52}
+This official image favors DRGS. The failed Bicycle repeat concerned different cameras and a different seed. Appendix~\ref{gallery} includes the first, middle and final examples for each scene.
+
+\topic{Model complexity and resource usage}
+\textbf{Resource trade-off.} DRGS averaged 300.15 seconds per scene, 1,063,603 Gaussians, 3.18 GiB of reported peak allocation and 311.4 FPS at 1080p on the RTX A6000. Local base FastGS averaged approximately 381,000 Gaussians. DRGS uses 2.79 times the population. A deployment that prioritizes a small representation may therefore favor base FastGS even with its lower average quality.
+
+
+\matrixbox{Resource measurements by evaluation setting}{Yrrr}{Setting & Seconds per scene & Gaussians (M) & FPS at 1080p}{
+Development baseline & 571.87 & 1.135 & 296.8\\
+Development DRGS & 302.46 & 1.047 & 308.6\\
+Official DRGS & 300.15 & 1.064 & 311.4}
+
+The apparent reversal in model size has a simple explanation. Against the development baseline, DRGS uses about 7.7\% fewer Gaussians. Against local FastGS, it uses about 683,000 more. The first result describes the change within this project. The second describes the cost of choosing DRGS over a smaller alternative.
+
+The 311.4 frames per second measure how quickly a trained model draws new views at the measured resolution. They exclude scene fitting and mesh extraction. Similarly, the 300.15 seconds describe training on one RTX A6000. The historical FastGS run used different hardware, so the available measurements cannot establish which implementation would finish first on the same device.
+
+For a designer reviewing a room, the evidence supports interactive viewing on the measured system. Whether the additional primitives also yield a more usable surface requires a different test. Before turning to that question, we examine which parts of the training schedule account for the observed image gains.

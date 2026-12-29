@@ -1,0 +1,53 @@
+\section{From a photographed room to an editable object}
+
+\subsection{A table seen from two sides}
+
+A visitor examining a digital room needs to see the table from several viewpoints. A designer working on the same room may want to raise part of the tabletop, inspect the changed outline and reopen the project the next day. Both tasks start from photographs. They end with different tests.
+
+\plate{1}{teaser.jpg}{From the Room photograph to a reopened edit}{The same tabletop in a photograph, a Gaussian rendering, the extracted surface and a reopened Blender project. Color marks the region used for the edit.}
+
+The first two images preserve enough detail to recognize the tabletop and the objects above it. The third exposes a rougher surface. At this stage a designer can select vertices, but the appearance of the first image gives little guidance about which vertices connect to one another. The last image records a change made to that surface.
+
+A reconstruction pipeline therefore faces two practical constraints. A large scene representation consumes memory each time it is loaded. A fragmented surface makes it difficult to select a coherent region even when the scene fits in memory. A smaller file helps with the first constraint. The second requires examining the surface itself.
+
+This project follows the same table through both tasks. It asks how much representation the renderer needs, how the model becomes a surface and what evidence survives when a separate program opens that surface again.
+
+\clearpage
+\subsubsection{A common route through the experiment}
+
+The intervention occurs during training. A Gaussian occupies a region of space and contributes color to pixels in many views. As learning progresses, the optimizer can introduce additional Gaussians where one footprint cannot explain the observed image. Every new primitive adds parameters that later updates must store and process.
+
+\plate{1}{workflow.pdf}{Four stages of the reconstruction experiment}{The two training policies start from matched inputs. The same extraction procedure and raw edit test follow each training run.}
+
+The comparison begins by fixing the camera poses and separating the images used for fitting from those used for evaluation. This prevents one method from receiving an easier target. After training, each model renders the same requested cameras. Those renders provide the direct evidence about image quality.
+
+For the surface test, the renderer produces depth from fitting cameras. Fusion combines those depths into a volume from which a triangular mesh can be extracted. A second application then changes a connected region, saves the file and evaluates the change after opening it again.
+
+\lead{Why keep the stages separate?} A surface can improve because the training policy changed or because an operator repaired holes during cleanup. Passing both raw outputs through the same procedure keeps those explanations distinct. Cleanup enters only in the separate Room demonstration, where the question is what a designer can do with one selected asset.
+
+\clearpage
+
+\subsection{Objective and research questions}
+
+The objective is to determine whether changing how 3D Gaussian Splatting allocates new primitives can reduce model size while preserving held-out image quality, then test whether the resulting depth maps support polygon mesh extraction and a persistent local edit.
+
+\grid{Questions and the observations that answer them.}{p{.24\linewidth}YY}{Question & Observation & Adverse result}{Q1. Can a smaller model preserve the view? & Count and checkpoint size at a common update budget, with image scores on the same targets. & A reduction that consistently sacrifices image quality.\\ Q2. What surface does it produce? & Mesh connectivity, open edges, sensor coverage and depth discrepancies. & Missing structures or larger discrepancies on comparable pixels.\\ Q3. Does the edit persist? & Evaluated coordinates after an independent reload of the saved project. & A missing change, a wrong direction or a selection that cannot be recovered.}
+
+The first question concerns an engineering choice. If a slightly larger model reconstructs a difficult view more accurately, a designer may prefer it when memory allows. A useful comparison must disclose that alternative. The second question tests whether image improvements carry through to geometry. The third concerns a particular operation on an exported asset.
+
+These questions admit different answers on the same pair. A policy can make the learned representation smaller, allow an editor to save a change and still increase depth error. Reporting the three outcomes separately preserves information a single aggregate score would hide.
+
+\clearpage
+
+\subsection{Scope and contribution}
+
+The primary study covers four indoor scenes from Mip-NeRF 360 \cite{ref2} and one bounded segment from a museum recording. The indoor scenes supply calibrated photographs of static objects. The museum segment provides an additional measurement channel through an Intel RealSense D455. A later Garden experiment tests a different operating condition with much higher demand for new primitives.
+
+\lead{Inherited components.} The public data include camera models and sparse points. The differentiable renderer comes from gsplat \cite{ref5}. The project uses Open3D for volume integration and Blender for editing. These systems make it possible to concentrate the comparison on growth decisions and observable downstream effects.
+
+\lead{Project contribution.} The work combines a scheduled allocation policy with a matched training procedure, traces admission decisions at individual refinement events and tests both models with a common extraction path. The final operation checks evaluated vertices after reopening. This places a practical editing test beside the conventional image metrics.
+
+\lead{Boundary of the result.} The study concerns static scenes and local changes. It does not establish a watertight museum replica, dynamic object tracking or manufacturing tolerances. The public Room coordinates have a normalized scale. A displacement in that system cannot be interpreted as a physical length without calibration.
+
+The next chapter defines the tests. Chapter 3 identifies the choices left open by earlier work. Chapters 4 and 5 give the method and controls. Chapter 6 traces the evidence from image scores to the saved asset. Chapters 7 and 8 state the conclusions and the next measurement campaign.
+

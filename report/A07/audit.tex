@@ -1,0 +1,22 @@
+\section{Reproducibility record}\label{audit}
+The reported measurements come from the A07 experimental records \cite{a07}. The following files are distributed alongside the LaTeX source in the data directory. The scripts regenerate the numerical exhibits from stored measurements. They do not train models.
+
+\matrixbox{Evidence used to reconstruct the comparisons}{P{6.5cm}Y}{Record & Use}{
+\texttt{stage2\_comparisons.csv} & Match the four 30K Bonsai arms by update count.\\
+\texttt{stage3e\_differences.csv} & Inspect the early regional pilot.\\
+\texttt{c3\_pairs.csv} & Separate the nine main cases from the six repeats. Recompute the ratio of mean times.\\
+\texttt{paired\_views.csv} & Select C3 and check 345 development observations, including Bicycle 44.\\
+\texttt{4ac\_comparisons.csv} & Restrict loss comparisons to four common scenes and final alternatives to all nine.\\
+\texttt{4ad\_screen.csv} & Inspect the two cases for each of twelve treatments.\\
+\texttt{official\_pairs.csv} & Match the 246 camera names and decoded target hashes to both historical records.\\
+\texttt{a06\_official.csv}, \texttt{fastgs\_official.csv} & Recompute differences from archived scores.\\
+\texttt{official\_scenes.csv} & Verify per-scene means, method time, peak allocation, population and FPS.\\
+\texttt{archive\_index.csv} & Identify historical review archives by digest.}
+
+The official runner revision begins with \texttt{ef374428c30d}. The archived benchmark file is
+\newline\texttt{review\_closeout.zip}. Its SHA-256 digest is printed below in two consecutive halves.
+
+{\ttfamily\small 975e1bdb0e70e83850ff303b4e8a9390\\3cc8389f71003f874f17e9af8a37d21c}
+
+The gallery that follows retains the first, middle and last official camera of every scene. Each image pair displays the reference on the left. The three numbers below it give PSNR in dB, SSIM and VGG LPIPS in that order. The gallery illustrates 27 of the 246 scored views.
+

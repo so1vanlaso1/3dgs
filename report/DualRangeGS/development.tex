@@ -1,0 +1,74 @@
+\section{Ablation studies and limitations}\label{abl}
+\subsection{Densification and opacity resets}
+Would stopping growth earlier always help? The answer depends on whether the optimizer continues to reset opacity.
+
+A controlled Bonsai experiment saved a common state immediately before 15K. Four continuations followed the same camera order. Two retained late resets and two suppressed them. Crossing that choice with the growth switch yields four endpoints at 30K. The scores below are native trainer readings on 32 development cameras.
+
+\matrixbox{Bonsai factorial experiment at 30K}{YYrrrr}{Resets & Growth & PSNR & SSIM & LPIPS & Count}{
+On & On & 31.4498 & 0.93615 & 0.26662 & 469,035\\
+Off & On & 31.4508 & 0.93484 & 0.26598 & 477,817\\
+On & Off & 31.0989 & 0.93285 & 0.27440 & 384,639\\
+Off & Off & 31.4971 & 0.93711 & 0.26524 & 457,543}
+
+Stopping growth while resets continued cost 0.3510 dB. The same change with resets disabled gained 0.0463 dB. The difference between those effects is about 0.397 dB. Treating growth as independently beneficial would have hidden this interaction. The reset-only condition also had the fewest Gaussians and the worst scores on all three measures.
+
+The recovery records give a second reason to examine timing. At the last observation, 90 updates after a reset, 110 of 128 affected patch observations had yet to recover both RGB and gradient error. These observations share a scene and a training history. They motivate a quieter refinement phase without estimating a universal recovery time.
+
+
+\topic{Effect of perceptual supervision}
+The following comparison holds the early training history fixed and changes late refinement on Bicycle, Bonsai, Flowers and Garden. Comparing the last three rows tests how much perceptual quality is lost when feature calls are reduced or removed.
+
+\results{Matched loss variants on four scenes}{lrrrr}{Treatment & PSNR & SSIM & LPIPS & Seconds}{loss}
+
+The RGB-only variant removes features after 15K. It saves 11.92 seconds relative to DRGS while increasing perceptual distance by 0.00324. Sparse refinement uses features every fourth update. It gives back about half the saved time and recovers part of the LPIPS loss. This comparison provides direct evidence for retaining intermittent feature supervision when perceptual quality matters.
+
+\subsection{Dual-range and RMS contributions}
+With the standard image objective, alternating the range lowers mean LPIPS from 0.21082 to 0.21071. SSIM falls by 0.000051 and PSNR changes by about 0.001 dB. With RMS enabled, the same switch lowers LPIPS by 0.00010 and SSIM by 0.000044. PSNR agrees to three decimals. These small differences do not establish a consistent advantage across metrics.
+
+Adding RMS while retaining both ranges increases PSNR by 0.05465 dB and decreases SSIM by 0.000199. The strongest evidence supports the complete schedule. The intensity transformation alone cannot explain the nine-scene gain.
+
+\topic{Population changes and refinement duration}
+These alternatives cover all nine primary scenes. Their scores should be compared within this table because the preceding loss study used only four scenes.
+
+\results{Alternatives with complete nine-scene coverage at seed 42}{lrrrr}{Treatment & PSNR & SSIM & LPIPS & Seconds}{variants}
+
+Gated growth permits another edit after recovery. It reduces mean PSNR by about 0.021 dB compared with DRGS. Updating higher-order color every fourth step, saves about 1.2\%. The 23K continuation buys a 0.00087 LPIPS reduction for 30 more seconds. All four rows produce the same nine primary passes and five repeat passes. DRGS remains the prespecified primary, even though the longer run has a better mean perceptual score.
+
+A separate question is whether to spend the same feature budget on a smaller set of difficult regions. The regional controller estimates which pixels have recovered slowly after a population change and ranks patches for revisiting. Assigning the change in error to particular primitives also consumes time.
+
+An early regional pilot saved 15.55 seconds in the Bonsai continuation with balanced coverage, but lost 0.0077 dB and increased LPIPS by 0.000118. An early eight-scene transfer produced no strict joint wins. Attribution itself was expensive. In a Bonsai profile, the attribution step took 57.71 ms on a scored view. A scatter reduction brought this to 25.30 ms. Absolute-gradient backward took 23.34 ms and an Adam copy took 9.38 ms in the same profile. These isolated operations differ in frequency, so adding them would give a misleading iteration time.
+
+\topic{Why the regional controller was set aside}
+The initial hypothesis was that recently disturbed regions would benefit more from additional computation. A meaningful test gives a simpler controller the same number of feature opportunities. Otherwise an apparent benefit could arise from performing more optimization work.
+
+In the two-scene comparison, the fixed sparse control uses a feature opportunity every fourth step. Spatial alternatives select patches randomly or rank them by error, structural disagreement or progress. Other variants incorporate estimated improvement, cost, gradient conflict, recovery and the remaining budget. All nine routing variants had worse mean LPIPS than fixed sparse refinement over Bicycle and Bonsai.
+
+\matrixbox{Why progress in a patch is difficult to attribute}{P{4.3cm}Y}{Observation & Interpretation}{
+A treated patch improves at its next visit. & The intervention may have helped. Updates from intervening cameras can affect the same Gaussians.\\
+An untreated patch improves too. & Shared primitives can transmit a change across the apparent treatment boundary.\\
+Large errors persist. & The selected feature direction may have little control over the underlying structure.\\
+A hard patch is cheap to revisit. & Cost per visit alone says little about the improvement per second.}
+
+A patch experiment needs a counterfactual prediction of what would have happened without the extra update. Comparing treated and untreated regions in the same evolving scene provides an imperfect approximation. They can overlap in the parameter space even when their pixels are disjoint.
+
+The practical conclusion is narrower than the original hypothesis. The measured case for DRGS comes from the complete training recipe against the 30K baseline. The regional controller did not earn a role in the reported method. This distinction also prevents the quality gain from being attributed to a component absent from the final run.
+
+\topic{Robustness across random seeds}
+\results{DRGS changes from the clipped baseline on the six additional pairs}{lrrrrrl}{Scene & Seed & $\Delta$PSNR & $\Delta$SSIM & $\Delta$LPIPS & Factor & Quality}{repeat}
+
+The six repeats average $+0.105$ dB, $+0.000849$ SSIM and $-0.00495$ LPIPS. Bicycle 44 nevertheless lost 0.000334 clipped trainer SSIM and 0.000312 PNG SSIM. Its native comparisons passed. Both structural declines concern the same camera set.
+
+\chart{repeat}{Bicycle at seed 44, ordered by SSIM change}{Each bar represents one camera. Fourteen of 22 differences are negative. The dashed line is the mean. Sorting by change exposes the range without implying a camera trajectory.}
+
+The largest declines came from cameras 8734, 8873 and 8745. Removing any one camera left the quality rule unsatisfied. The earlier feature configuration with gain nine had passed this case by 0.000078 PNG SSIM, but gave smaller PSNR and LPIPS gains. Switching to it only for this seed would use the observed outcome to choose the model.
+
+\topic{Failure analysis and structural refinement}
+We evaluated twelve refinement strategies to recover structural similarity on Bicycle at seed 44 while retaining the gains on Flowers at seed 42. Each treatment ran on both cases. The table gives signed changes from the clipped baseline. A positive Flowers SSIM entry alone is insufficient for a pass.
+
+\results{Screening changes on Bicycle 44 and Flowers 42}{lrrrr}{Intervention & Bicycle dB & Bicycle SSIM & Bicycle LPIPS & Flowers SSIM}{screen}
+
+Six treatments passed Flowers and none passed Bicycle. Release removed the RMS term for the final 2K. It came closest, with a 0.000097 PNG SSIM deficit and a 0.000119 clipped trainer deficit. Only three of its 22 single-camera omissions produced a quality pass. Neither fixed near-plane setting restored the missing PNG improvement.
+
+The orthogonal treatment projected a structural gradient in $16\times16$ blocks. PSNR dropped by 3.20 dB on Bicycle and 3.57 dB on Flowers. The image-space argument in Section~\ref{method} explains why a local constraint offers no general guarantee after rasterization and optimization. The records do not establish the precise cause of the loss.
+
+The screen stopped after 24 continuations. No candidate advanced to confirmation or automatic official testing. The official benchmark in Chapter~\ref{dev} measures the unchanged schedule. Its stronger averages leave the failed repeat unresolved.

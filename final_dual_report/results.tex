@@ -1,0 +1,102 @@
+\section{Reconstruction quality and computational cost}\label{sec:results}
+\subsection{Nine-scene image results}
+DualRangeGS delivered the highest mean PSNR and SSIM and the lowest mean AlexNet distance in the final comparison. Graphdeco 3DGS retained the lowest VGG distance. The scale of the differences matters. The SSIM margin over Graphdeco was 0.000411, compared with 0.019176 over FastGS.
+
+\tab{means}{Image quality across nine scenes}{Equal-weight scene means at seed 42 from 246 common test images per method. Bold indicates the best unrounded mean in each column.}{llrrrr}{
+Method & State & PSNR $\uparrow$ dB & SSIM $\uparrow$ & VGG $\downarrow$ & Alex $\downarrow$\\\midrule
+Graphdeco 3DGS & 30K &27.52687&0.816354&\textbf{0.214691}&0.134045\\
+FastGS base &30K&27.48699&0.797589&0.260903&0.173564\\
+DualRangeGS &21K EMA&\textbf{27.58988}&\textbf{0.816765}&0.221363&\textbf{0.133309}\\}
+
+Each comparison in Table~\ref{tab:counts} uses the same test cameras. DRGS gains 0.102886 dB over FastGS on average, with benefits on five scenes. Its structural and perceptual advantages generalize more consistently across this collection. All nine scenes favor DRGS for these three measures. A photographer who puts particular weight on pixel fidelity should still check the scene-specific losses.
+
+\tab{counts}{Mean differences and favorable scene counts}{DRGS minus comparator. Each count gives the number of favorable scene means out of nine. A negative difference improves either LPIPS score.}{llrrrr}{
+Comparator & Statistic & PSNR (dB) & SSIM & VGG & Alex\\\midrule
+FastGS & Difference & $+0.102886$ & $+0.019176$ & $-0.039541$ & $-0.040255$\\
+ & Favorable &5&9&9&9\\
+Graphdeco & Difference & $+0.063008$ & $+0.000411$ & $+0.006671$ & $-0.000736$\\
+ & Favorable &5&4&2&4\\}
+Against Graphdeco, the mean AlexNet advantage is only 0.000736. Five scene comparisons actually favor Graphdeco on that metric. A few larger improvements can outweigh several small regressions. The results support a comparison of these particular fits, with no estimate of run-to-run uncertainty.
+
+\subsection{Where the PSNR gain comes from}
+The indoor group contains three of the four losses against FastGS. Its four-scene mean change was $-0.06046$ dB. Room gained 0.24476 dB, while Kitchen lost 0.20817, Bonsai lost 0.17844 and Counter lost 0.09998. This matters for an indoor design application. A positive aggregate result alone could hide a regression on the scene a designer actually wants to use.
+
+\tab{scene}{PSNR and paired changes by scene}{Full-view PSNR in dB. The last two columns subtract Graphdeco (G) and FastGS (F) from DRGS. The first four rows are indoor scenes.}{lrrrrr}{
+Scene & Graphdeco & FastGS & DRGS & $\Delta$ vs G & $\Delta$ vs F\\\midrule
+\rows{scene}}
+The outdoor group gained 0.23356 dB on average. Bicycle made the largest contribution, followed by Stump and Flowers. The combined result can be recovered directly from these two group means,
+\[
+ \frac{4(-0.06046)+5(0.23356)}{9}\simeq 0.1029~\mathrm{dB}.
+\]
+If Bicycle alone is omitted as a sensitivity check, the other eight differences still average about $+0.0375$ dB. The direction survives, but most of the numerical margin disappears. All nine scenes remain in the primary analysis.
+
+\pic{paired}{Paired PSNR differences}{Scene-level PSNR changes relative to each baseline. Segments start at zero. The dashed line separates indoor and outdoor scenes. Every marker is one paired difference at seed 42.}
+The two comparisons reveal different failure modes. Kitchen trails FastGS yet exceeds Graphdeco by 0.207 dB. Garden shows the opposite pattern. Bonsai, Counter and Treehill fall below both baselines. A follow-up targeting consistent improvements should include these losses alongside Room and Bicycle as positive controls.
+
+\lead{Treehill.} The largest loss against FastGS was 0.29541 dB. SSIM nevertheless increased by about 0.023, and both perceptual distances decreased. Pixel errors can increase when a detailed edge moves slightly even if a feature representation accepts the change. The scores are compatible with this explanation. They cannot establish that edge displacement caused this particular loss.
+
+\subsection{Agreement between perceptual evaluators}
+A feature metric depends on its network and normalization. To test the stability of the ranking, the same images were evaluated under two LPIPS backbones. Reporting them separately exposes disagreements that would disappear in their average.
+
+\tab{distances}{Structural and perceptual differences by scene}{Paired changes in SSIM (S), VGG LPIPS (V) and AlexNet LPIPS (A). G denotes Graphdeco and F denotes FastGS. Positive S and negative V or A favor DRGS.}{lrrrrrr}{
+Scene & S vs G & V vs G & A vs G & S vs F & V vs F & A vs F\\\midrule
+\rows{diff}}
+Bicycle and Treehill show particularly large reductions against FastGS. Relative to Graphdeco, both scenes improve under AlexNet and regress under VGG. A change of evaluator therefore changes the conclusion about those two scenes. Against Graphdeco both distances improve only for Room and Flowers. Room's VGG difference is on the order of $10^{-5}$. Its sign adds a favorable comparison, but its magnitude provides little practical separation.
+
+\pic{perception}{Agreement between LPIPS backbones}{Each marker is one scene compared with one baseline. Lower left indicates a reduction in both perceptual distances. Points close to the origin overlap at this scale. Table~\ref{tab:distances} retains all 18 pairs.}
+The largest VGG disadvantage relative to Graphdeco occurs in Garden. DRGS still reduces the VGG distance there compared with FastGS. The relevant baseline therefore depends on the use case. A user replacing FastGS sees a consistent pattern in the recorded distances. A user replacing Graphdeco would have to weigh speed against the particular appearance measure of interest. Neither network represents a human preference experiment.
+
+\subsection{Matched time and rendering throughput}
+The five eligible scenes show a consistent ordering. FastGS has the shortest charged time in every scene. DRGS comes second, ahead of Graphdeco. The gap to FastGS is smallest in absolute seconds on Bonsai and largest on Flowers.
+
+\tab{cost}{Eligible time and throughput by scene}{Charged seconds on the left and rendered frames per second on the right. G denotes Graphdeco, F denotes base FastGS and D denotes DRGS.}{lrrrrrr}{
+ &\multicolumn{3}{c}{Charged seconds $\downarrow$}&\multicolumn{3}{c}{Frames per second $\uparrow$}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Scene & G & F & D & G & F & D\\\midrule
+\rows{cost}\midrule
+Mean & 1662.2&234.3&304.0&115.3&717.2&371.1\\}
+\pic{charged}{Charged time on the common GPU}{All eligible fits ran on RTX A6000 device \file{5183d181}. Kitchen, Bonsai, Counter, Flowers and Garden satisfy the fit telemetry rule. Points show individual times at one seed.}
+DRGS averaged 303.33 seconds of training plus 0.65 seconds for calibration. The 69.64-second mean premium over FastGS is too large to explain by the calibration pass alone. Even eliminating the entire charge for that decision would recover less than one second per scene on average.
+
+For the eligible set $E$, the time ratio uses the sum of each method's times on the same scenes,
+\begin{equation}
+ R_{a/b}=\frac{\sum_{s\in E}T_{sa}}{\sum_{s\in E}T_{sb}}.
+\end{equation}
+With $a=$ DRGS and $b=$ FastGS, $R=1.2972$. DRGS required about 29.7\% more time. Reversing the interpretation for the slower reference, Graphdeco took $5.468$ times as long as DRGS. This ratio gives more weight to long jobs than an arithmetic mean of per-scene ratios.
+
+\tab{samefive}{Quality and cost on identical scenes}{Five-scene means only. Worker wall time covers fitting and scoring. Charged time follows Section~\ref{sec:timing}. VGG and Alex are LPIPS distances.}{lrrrrrr}{
+Method & PSNR & SSIM & VGG & Alex & Charged (s) & Wall (s)\\\midrule
+Graphdeco &28.3294&0.8508&0.1937&0.1188&1662.19&1701.25\\
+FastGS &28.3025&0.8369&0.2231&0.1419&234.34&263.66\\
+DRGS &28.2884&0.8475&0.2008&0.1208&303.98&343.85\\}
+\lead{Effect of the timing restriction.} On exactly these five scenes DRGS trails FastGS by 0.0141 dB. It improves SSIM by approximately 0.0106 and reduces VGG and AlexNet distances by 0.0223 and 0.0210. The nine-scene PSNR advantage cannot be combined with the five-scene clock as if they described a single operating point. The excluded set contains both Bicycle and Stump, two of the largest gains.
+
+The average DRGS rendering rate is approximately 52\% of the FastGS rate and 3.22 times the Graphdeco rate. Camera paths, image dimensions and memory access affect throughput. In particular, these test passes do not include interactive display latency, editing, data transfer to a client or movement through arbitrary unseen camera positions.
+
+\subsection{Population, storage and memory}
+The number of stored primitives affects the work of projecting them and the cost of saving a model. It only partially predicts rendering time. A large projected footprint touches many tiles, and several translucent primitives may contribute to the same pixel. Parameter count also leaves out intermediate training buffers.
+
+\tab{resources}{Average model and allocator measurements}{Means over nine scenes. Size is the measured serialized model. Allocated and reserved values are peak memory counters averaged across fits.}{lrrrr}{
+Method & Millions of rows & Size (MiB) & Allocated (GiB) & Reserved (GiB)\\\midrule
+Graphdeco 3DGS &2.733&615.15&8.84&12.10\\
+FastGS &0.382&86.01&4.27&6.15\\
+DRGS &1.064&239.44&3.14&20.98\\}
+One MiB is $2^{20}$ bytes and one GiB is $2^{30}$ bytes. DRGS retains approximately 39\% of Graphdeco's mean population and 2.78 times that of FastGS. Its model files show a similar ordering. These sizes describe the returned checkpoints. They exclude the training data, saved optimizer state and the separate surface files.
+
+\tab{memory}{Scene populations and DRGS memory peaks}{Populations in millions for all methods. The final three columns apply to DRGS only.}{lrrrrrr}{
+Scene & Graphdeco & FastGS & DRGS & MiB & Alloc. GiB & Res. GiB\\\midrule
+\rows{storage}}
+The DRGS allocator reserved 44.59 GiB on Bicycle despite a peak allocation of 4.70 GiB. Reserved blocks can remain available for reuse after the tensors that occupied them have been released. These two maxima need not occur together. Their difference cannot be read as a simultaneous measurement of waste. The observed reservation remains a practical constraint for shared hardware. A lower live allocation does not establish a minimum hardware requirement.
+
+\subsection{Where the image differences are visible}
+We selected favorable examples after inspecting the results. We first required DRGS to lead both baselines in scene and frame PSNR. We then searched for visible features where DRGS reduced the mean absolute RGB error (MAE) against both. Each red square marks a crop shared across methods, about 14\% of the image height. Higher PSNR and lower MAE (0--255) are better. The photographs are from Mip-NeRF 360 \cite{mip}.
+
+\pic{trim}{Room cabinet molding}{Room, DSCF4931.JPG. Follow the two dark lines around the upper corner. Both baselines blur the inner line. DRGS keeps the two edges separate and reduces crop error by nearly half relative to FastGS.}
+
+\pic{books}{Room book spines}{Room, DSCF4899.JPG. Look for the thin blue and green spines. Graphdeco merges part of the green spine with its neighbor. FastGS loses most of the central stripes. DRGS separates more of the colors.}
+
+\pic{petals}{Flowers and fine stems}{Flowers, \file{_DSC9200.JPG}. A broad streak crosses the blossoms in both baselines. DRGS preserves more individual red clusters and some thin stems, although the leaves remain softer than in the photograph.}
+
+\pic{branches}{Bicycle tree canopy}{Bicycle, \file{_DSC8719.JPG}. Look at the vertical slit of sky between the trunks. Graphdeco adds a yellow streak and FastGS blurs the opening. DRGS retains a broken strip of light closer to the photograph.}
+
+\lead{How far do these examples generalize?} DRGS leads both baselines in scene PSNR on four of nine scenes. On Bonsai it trails both. In Treehill, \file{_DSC8954.JPG} loses 1.064 dB against FastGS despite lower perceptual distances. Tables~\ref{tab:means} and \ref{tab:scene} include all views.

@@ -1,0 +1,9 @@
+{
+  "development_only": true,
+  "historical_a0": true,
+  "quality_pass_both": [],
+  "speed_pass_both": [],
+  "strict_pass_both": [],
+  "optimizer_followup": true,
+  "position_followup": true
+}

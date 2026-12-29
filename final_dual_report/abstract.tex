@@ -1,0 +1,12 @@
+\section*{Abstract}
+A reconstruction of a furnished room can support convincing camera movement while leaving a designer without a connected surface to edit. This project investigates the cost of synthesizing new views and tests whether the learned representation can support a saved polygon edit.
+
+DualRangeGS forms a population of three-dimensional Gaussians, redistributes a bounded number of primitives and refines the result over a total of 21,000 updates. During late refinement it alternates two intensity ranges for feature comparisons while retaining full-image supervision.
+
+Across nine Mip-NeRF 360 scenes at seed 42, DualRangeGS achieved 27.590 dB mean peak signal-to-noise ratio, an improvement of 0.103 dB over base FastGS. Structural similarity and both learned perceptual distances improved in every scene. Pixel fidelity declined in four scenes. On five scenes with comparable timing, DualRangeGS took 29.7\% longer than FastGS and achieved a $5.47\times$ training speedup over Graphdeco 3DGS.
+
+A separate experiment fused rendered depths from three indoor scenes. All twelve local edits across two methods and two clipping conditions survived saving and reopening in Blender. The DualRangeGS meshes came from separate fits and contained more disconnected components than the matched Graphdeco surfaces. Without reference scans, the experiment establishes edit persistence but leaves physical accuracy unresolved.
+
+
+\section*{Acknowledgements}
+I would like to express my sincere gratitude to my supervisor, Nguyễn Tuấn Khôi, for his valuable guidance, constructive feedback, and continuous support throughout this specialized project.

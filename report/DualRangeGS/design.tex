@@ -1,0 +1,141 @@
+\section{Proposed method}\label{method}
+\subsection{Limitations of the 30,000-update baseline}
+The baseline can add Gaussians and reset their opacity late in training. This flexibility helps when a thin edge has too few primitives. It also creates a cost. A newly split primitive needs further observations to learn how much of each view it should cover. Stopping the baseline early can leave that adjustment unfinished.
+
+\subsection{Why the training objective changes with time}
+Consider a table whose silhouette is already in the right place but whose wood grain looks soft. Early in training, splitting a broad footprint might help separate the table from its background. Once the outline is stable, a different signal may be more useful. A comparison of local textures can guide color and scale adjustments while preserving the existing arrangement.
+
+Our hypothesis is that the first part of training should establish where the scene needs capacity. Later updates should refine the appearance of that representation. We considered three ways to spend the remaining computation.
+
+\matrixbox{Decision criteria for allocating a fixed training budget}{P{3.6cm}YY}{Alternative & Main opportunity & Reason for the decision}{
+Late changes & Add capacity at difficult edges & Limit late edits to leave time for recovery.\\
+Regional selection & Avoid easy regions & Compare with fixed sampling because ranking patches also consumes time.\\
+Scheduled features & Preserve coverage with fewer feature calls & Use as the primary design and measure the loss from removing calls.}
+
+
+DRGS chooses the third strategy. Every update still sees the full fitting image. A feature network compares selected image patches at regular intervals. The name Dual-Range refers to the two ways those patches are presented to the network. The evaluation first tests the complete schedule and then isolates the effect of changing the range.
+
+\topic{Dual-Range Gaussian Splatting architecture}
+The final method applies a single schedule to every scene. It changes the model structure early, then spends most of the remaining time refining existing parameters. Figure~\ref{timeline} separates population control from changes in supervision.
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[x=.70cm,y=1cm,font=\small]
+\fill[navy!14] (0,0) rectangle (12,1);
+\fill[sea!21] (12,0) rectangle (15,1);
+\fill[navy!25] (15,0) rectangle (21,1);
+\node at (6,.5){Formation};
+\node at (13.5,.5){Transition};
+\node at (18,.5){Refinement};
+\foreach \x in {0,3,6,9,12,15,21}{\draw[navy] (\x,0)--(\x,-.13) node[below]{\x K};}
+\foreach \x/\t in {3/Reset,6/Reset,9/Cutoff,12/Split,14/VGG}{\draw[sea] (\x,1)--(\x,1.25) node[above]{\t};}
+\draw[very thick,sea] (19.2,1.12)--(21,1.12) node[midway,above]{Taper};
+\end{tikzpicture}
+\caption[Three phases of DRGS training]{Positions count optimizer updates. The final taper spans 1,800 updates. VGG calls begin before the dual-range objective.}\label{timeline}
+\end{figure}
+
+\subsection{Stage-wise Gaussian optimization}
+\textbf{Formation, 0 to 12K.} Cache fitting pixels and use full frames for the image loss. Retain absolute-gradient growth. Reset opacity at 3K and 6K. At 9K, switch to the near plane estimated from fitting observations and omit the scheduled opacity reset. The last ordinary population edit occurs at 11.9K.
+
+\textbf{Transition, 12K to 15K.} At 12K, select up to 0.4\% of the population for redistribution. Splitting a parent along its long axis creates additional spatial support. Removing a weak donor pays for the extra row. The event can alter where the model places capacity even though its total row count is unchanged.
+
+After 12K, accumulate higher-order SH gradients over pairs of updates and apply their average. Other parameter groups continue to update every step. This choice reduces work on directional color while retaining frequent geometry and opacity updates.
+
+\textbf{Refinement, 15K to 21K.} Feature calls begin at 14K. The final 6K use dual-range supervision and the RMS term described next. The optimizer tapers learning rates during the last 1.8K. An exponential moving average (EMA) smooths the final parameters. A 64-update half-life halves the weight of past estimates every 64 steps. The schedule makes 3,500 feature calls in total.
+
+
+\topic{Dual-range perceptual refinement}
+Pixel errors measure how far individual colors are from the photograph. A feature network also responds to patterns such as edges and texture. DRGS compares corresponding patches through a pretrained VGG network every second update from 14K. From 15K, it alternates the ordinary input with a second version of both patches.
+
+\textbf{Two input ranges.} Successive feature calls alternate the original range with
+\[
+ T(x)=0.5+0.5\operatorname{clip}(x,0,1).
+\]
+Both sides receive the same transformation. Compressing the range changes the activations seen by the feature network. It preserves the ordering of in-range intensities. The full-image RGB objective continues to use the original values.
+
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[font=\small]
+\foreach \y/\lo/\name in {1/0/Original,0/.5/Compressed}{
+\node[anchor=east] at (-.35,\y){\name};
+\foreach \i in {0,...,4}{
+\pgfmathsetmacro{\v}{\lo+(1-\lo)*\i/4}
+\pgfmathsetmacro{\k}{100*(1-\v)}
+\filldraw[draw=gray!60,fill=black!\k] (2.2*\i,\y-.39) rectangle ++(2.2,.78);
+\pgfmathtruncatemacro{\dark}{\v<.48}
+\ifnum\dark=1\def\ink{white}\else\def\ink{black}\fi\node[text=\ink] at (2.2*\i+1.1,\y){\pgfmathprintnumber[fixed,precision=3]{\v}};
+}}
+\end{tikzpicture}
+\caption[Two representations of the same patch]{Each column shows the same input channel on successive feature calls. Mid-gray maps to 0.75. White stays at 1. The final renderer produces one ordinary RGB image.}
+\end{figure}
+
+For two nearby intensities, 0.2 and 0.4, the compressed pair becomes 0.6 and 0.7. The contrast halves and the average rises. Because VGG contains nonlinear activations, a response can change by more than a constant scale factor. Alternation tests whether a second feature response supplies a useful correction without paying for two network evaluations on the same update.
+
+\textbf{Keeping the colors anchored.} The feature branch sees only a patch. The original full frame supplies a separate signal on every update, including pixels outside the patch. The root mean square (RMS) term below keeps small residuals influential near the end of training.
+
+Let $\ell_1$ denote mean absolute RGB error, $\ell_s$ the implementation's structural loss and $m$ the mean squared error. During final refinement, DRGS differentiates the full-image objective
+\[
+ L_{\rm image}=0.65\ell_1+0.35\ell_s+1.125m+
+ 0.20\sqrt{m+(4/255)^2}.
+\]
+The derivative of the last term with respect to $m$ is $0.10/\sqrt{m+(4/255)^2}$. Its influence relative to the linear MSE term increases as error falls. The offset bounds the multiplier near zero. The observed effect on PSNR and SSIM can therefore differ, which motivates testing this term separately.
+
+
+\topic{Gradient conflict mitigation}
+A correction that sharpens a texture can push its color farther from the reference. DRGS checks for this conflict locally before passing the combined gradient through the renderer. Imagine a patch that is already too bright. An update that brightens every pixel further would make its squared error worse, even if it improved a learned feature.
+
+\textbf{Guarding against local conflict.} For an $8\times8$ block, let $r$ be the vector of predicted minus target RGB values and $g$ the feature gradient. When $g^\top r<0$, a step in the direction $-g$ would increase squared RGB error to first order in image space. The projection can be written for nonzero $r$ as
+\[
+ g'=g-\frac{\min(0,g^\top r)}{\lVert r\rVert^2}r.
+\]
+For zero residual no opposing component needs removal. After normalization to unit RMS, a nonzero projected gradient enters the image gradient with gain $9/N$, where $N$ counts all RGB elements of the image. This is a gradient addition. Treating the displayed scalar loss as the complete update would omit the perceptual intervention.
+
+The projection acts on pixels. The optimizer operates on shared scene parameters through the renderer Jacobian. A blockwise condition in image space cannot guarantee that every camera's SSIM will improve after an Adam step.
+
+
+For example, let $r=(1,0)$ and $g=(-2,1)$ in a two-component illustration. The inner product is $-2$, so the projection gives $g'=(0,1)$. It removes the component that would increase the first error while retaining the perpendicular direction. A feature gradient already aligned with the residual passes through unchanged before scaling.
+
+\textbf{What the constraint protects.} For a small image step of size $\eta$, the change in squared residual is
+\[
+ \lVert r-\eta g'\rVert^2-\lVert r\rVert^2
+ =-2\eta r^Tg'+\eta^2\lVert g'\rVert^2.
+\]
+Projection makes the first term nonpositive. The second term can still be positive. A finite step, a change of viewpoint or an optimizer that rescales individual coordinates can all weaken this protection. Chapter~\ref{abl} examines a repeat where structural similarity fell despite better average pixel accuracy.
+
+\topic{Adaptive near-plane calibration}
+A near plane removes geometry closer to the camera than a selected depth. If the cutoff is too far away, the renderer may discard visible foreground structure. If it is too close, it may include unwanted near-camera contributions. Indoor transfer motivated a choice between a fitted depth $z$ and a shorter depth $0.75z$.
+
+For each fitting camera $i$ and error type $e$, calculate the improvement of the shorter cutoff as a log ratio,
+\[
+ d_{i,e}=10\log_{10}\frac{e_i(z)}{e_i(0.75z)}.
+\]
+For each error type separately, discard its most favorable gain. With $n$ fitting observations the retained score is
+\[
+ D_e=\frac{\sum_i d_{i,e}-\max_i d_{i,e}}{n-1}.
+\]
+A single large improvement cannot determine the outcome. Use the shorter depth only when both mean squared error and structural error give a positive retained score. Otherwise retain $z$.
+
+\matrixbox{Information available to each operation}{P{4cm}YY}{Operation & Permitted inputs & Output}{
+Model fitting & Fitting images, poses and current scene parameters & Updated representation and averaged weights\\
+Cutoff selection & Paired fitting errors at the two depths & One depth for rendering\\
+Development scoring & Held-out development predictions and targets & Candidate comparison and repeat decision\\
+Official scoring & Frozen recipe and official target images & Descriptive benchmark with no feedback to fitting}
+
+At deployment the model compares the two depths using the averaged parameters. This is separate from activating the fitted plane at 9K. Room alone selected the shorter depth among the nine primary cases. Its development PNG PSNR improved by 0.1854 dB relative to the default DRGS cutoff. This is a comparison between two renderings of DRGS. The larger difference between DRGS and the baseline includes changes to the entire training procedure.
+
+The same rule selected Room in the official run. A hard-coded exception for Room would have produced the same observed choice here, but it would have no defined behavior on a new room. The fitting-only criterion provides that behavior.
+
+\topic{Complete training algorithm}
+The input consists of calibrated fitting images and a sparse initialization. The output is one set of averaged Gaussian parameters and one camera cutoff for the scene. The schedule below uses thousands of updates (K). The feature and image operations overlap in time.
+
+\matrixbox{Training and deployment in execution order}{P{3.15cm}Y}{When & Operation}{
+Initialization & Cache fitting images and initialize the Gaussian parameters.\\
+Every update & Choose a fitting camera, render the scene and compute the full-image gradient. Apply any scheduled feature correction before backpropagating through the renderer.\\
+Through 11.9K & Adapt density using absolute gradients. Reset opacity at 3K and 6K. At 9K use the fitted near plane and omit the reset.\\
+At 12K & Pair long-axis splits with weak donor removals for at most 0.4\% of the population.\\
+After 12K & Average higher-order SH gradients in pairs. Keep other parameter updates at every step.\\
+14K to 15K & Introduce a patch feature comparison every second step.\\
+15K to 21K & Retain that frequency. Alternate the two intensity ranges, project and normalize the feature correction, use the final RGB objective and maintain the parameter average.\\
+Final 1.8K & Taper the learning rates while refinement continues.\\
+Deployment & Use averaged weights. Compare the two cutoffs on fitting cameras, lock the chosen value and render held-out views.}
+
+There are 500 feature calls in the first thousand updates of feature supervision and 3,000 in the final six thousand. Alternating the two ranges divides those final calls equally. The model still receives 21,000 full-image updates. The time saved depends on the cost of each operation, which motivates a paired measurement of elapsed time.

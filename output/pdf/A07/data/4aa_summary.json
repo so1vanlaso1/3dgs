@@ -1,0 +1,158 @@
+{
+  "stage": "4AA",
+  "development_only": true,
+  "primary": "F_routed",
+  "primary_passed": false,
+  "strict_all_five": [],
+  "arms": {
+    "A_time": {
+      "passes": 2,
+      "quality_misses": [
+        "counter",
+        "garden"
+      ],
+      "speed_misses": [
+        "counter",
+        "bicycle"
+      ],
+      "min_speedup": 1.8717880330473393,
+      "speedup": 1.9822163524881091,
+      "original_psnr": 26.188309854528114,
+      "original_ssim": 0.8166389447108183,
+      "original_lpips_vgg": 0.2538278320048825,
+      "png_psnr": 26.184625877756666,
+      "png_ssim": 0.8184296219925824,
+      "png_lpips_vgg": 0.2111658352741162
+    },
+    "B_dual": {
+      "passes": 3,
+      "quality_misses": [
+        "counter",
+        "garden"
+      ],
+      "speed_misses": [
+        "counter"
+      ],
+      "min_speedup": 1.8993027933057354,
+      "speedup": 2.015760529207966,
+      "original_psnr": 26.187961161676526,
+      "original_ssim": 0.8166000291370713,
+      "original_lpips_vgg": 0.2538989889034941,
+      "png_psnr": 26.184277577778168,
+      "png_ssim": 0.8183921794245542,
+      "png_lpips_vgg": 0.2110684389487115
+    },
+    "C_rms": {
+      "passes": 3,
+      "quality_misses": [
+        "flowers",
+        "garden"
+      ],
+      "speed_misses": [],
+      "min_speedup": 2.026954820839753,
+      "speedup": 2.075034146449015,
+      "original_psnr": 26.243104773329343,
+      "original_ssim": 0.8163955211745407,
+      "original_lpips_vgg": 0.2542507958683195,
+      "png_psnr": 26.239352480744305,
+      "png_ssim": 0.8181893464591768,
+      "png_lpips_vgg": 0.21149963141899236
+    },
+    "D_dual_rms": {
+      "passes": 4,
+      "quality_misses": [
+        "garden"
+      ],
+      "speed_misses": [],
+      "min_speedup": 2.0288923630171083,
+      "speedup": 2.0832153532371365,
+      "original_psnr": 26.24305915460928,
+      "original_ssim": 0.8163628345043936,
+      "original_lpips_vgg": 0.25432634161422535,
+      "png_psnr": 26.239291241037336,
+      "png_ssim": 0.818156871538563,
+      "png_lpips_vgg": 0.21140306061288644
+    },
+    "E_sparse": {
+      "passes": 3,
+      "quality_misses": [
+        "counter",
+        "garden"
+      ],
+      "speed_misses": [],
+      "min_speedup": 2.0217101765162373,
+      "speedup": 2.069381797990503,
+      "original_psnr": 26.190692804074644,
+      "original_ssim": 0.816640075131972,
+      "original_lpips_vgg": 0.2541205294985593,
+      "png_psnr": 26.18700732518587,
+      "png_ssim": 0.8184309437305975,
+      "png_lpips_vgg": 0.21127859066003044
+    },
+    "F_routed": {
+      "passes": 3,
+      "quality_misses": [
+        "bicycle",
+        "garden"
+      ],
+      "speed_misses": [],
+      "min_speedup": 2.021575708657498,
+      "speedup": 2.0704737852203587,
+      "original_psnr": 26.212305918063024,
+      "original_ssim": 0.8164923907145837,
+      "original_lpips_vgg": 0.25434540953050366,
+      "png_psnr": 26.20860998584833,
+      "png_ssim": 0.8182860074168105,
+      "png_lpips_vgg": 0.21134913602552183
+    },
+    "G_anchor": {
+      "passes": 3,
+      "quality_misses": [
+        "bicycle",
+        "garden"
+      ],
+      "speed_misses": [],
+      "min_speedup": 2.030634384595464,
+      "speedup": 2.0665433876266017,
+      "original_psnr": 26.21713368332551,
+      "original_ssim": 0.81637066012849,
+      "original_lpips_vgg": 0.2546038036379771,
+      "png_psnr": 26.213433308337134,
+      "png_ssim": 0.8181656119948286,
+      "png_lpips_vgg": 0.21154195557630578
+    },
+    "H_range": {
+      "passes": 3,
+      "quality_misses": [
+        "counter",
+        "garden"
+      ],
+      "speed_misses": [],
+      "min_speedup": 2.027677694735909,
+      "speedup": 2.082684251632562,
+      "original_psnr": 26.187061434614364,
+      "original_ssim": 0.8165584621955841,
+      "original_lpips_vgg": 0.2540060191389127,
+      "png_psnr": 26.18337111795031,
+      "png_ssim": 0.8183496165785709,
+      "png_lpips_vgg": 0.21097634370033438
+    },
+    "I_local": {
+      "passes": 3,
+      "quality_misses": [
+        "bicycle",
+        "garden"
+      ],
+      "speed_misses": [],
+      "min_speedup": 2.020276120346126,
+      "speedup": 2.070119751518225,
+      "original_psnr": 26.212612450823283,
+      "original_ssim": 0.8164348466043851,
+      "original_lpips_vgg": 0.2545532111301989,
+      "png_psnr": 26.208899821922696,
+      "png_ssim": 0.8182286628115862,
+      "png_lpips_vgg": 0.21149029812217315
+    }
+  },
+  "distinct_continuations": 33
+}

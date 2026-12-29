@@ -1,0 +1,142 @@
+{
+  "stage": "4Y",
+  "development_only": true,
+  "seed": 42,
+  "primary": "adaptive",
+  "all_nine_pass": false,
+  "contribution_pass": false,
+  "policies": {
+    "adaptive": {
+      "passes": 6,
+      "misses": [
+        "flowers",
+        "counter",
+        "bonsai"
+      ],
+      "mean_seconds": 272.5271764117836,
+      "speedup": 2.0983943779953735,
+      "min_speedup": 1.8821271022661463,
+      "opened": [
+        "room"
+      ],
+      "improves_band": [
+        "room"
+      ],
+      "regressions": [],
+      "original_psnr": 26.26522104633281,
+      "original_ssim": 0.801806438454491,
+      "original_lpips_vgg": 0.26973579568038764,
+      "png_psnr": 26.26088873349026,
+      "png_ssim": 0.8034936358865499,
+      "png_lpips_vgg": 0.22314595997721365
+    },
+    "band": {
+      "passes": 6,
+      "misses": [
+        "room",
+        "flowers",
+        "counter"
+      ],
+      "mean_seconds": 271.81012561443885,
+      "speedup": 2.10393006346141,
+      "min_speedup": 1.8855088012172383,
+      "opened": [],
+      "improves_band": [],
+      "regressions": [],
+      "original_psnr": 26.245145884081023,
+      "original_ssim": 0.8017165694539377,
+      "original_lpips_vgg": 0.2698501562002612,
+      "png_psnr": 26.24084843333292,
+      "png_ssim": 0.803403187591181,
+      "png_lpips_vgg": 0.22324626894556443
+    },
+    "three_quarters": {
+      "passes": 7,
+      "misses": [
+        "flowers",
+        "counter"
+      ],
+      "mean_seconds": 271.81012561443885,
+      "speedup": 2.10393006346141,
+      "min_speedup": 1.8855088012172383,
+      "opened": [
+        "bicycle",
+        "garden",
+        "room",
+        "flowers",
+        "treehill",
+        "counter",
+        "stump",
+        "kitchen",
+        "bonsai"
+      ],
+      "improves_band": [
+        "room",
+        "kitchen"
+      ],
+      "regressions": [
+        "bicycle",
+        "garden",
+        "flowers",
+        "treehill",
+        "counter",
+        "stump",
+        "bonsai"
+      ],
+      "original_psnr": 26.252968389954848,
+      "original_ssim": 0.8017877374526616,
+      "original_lpips_vgg": 0.269803585184595,
+      "png_psnr": 26.248671786838287,
+      "png_ssim": 0.8034770199463336,
+      "png_lpips_vgg": 0.22318994897724284
+    },
+    "mse_only": {
+      "passes": 6,
+      "misses": [
+        "flowers",
+        "counter",
+        "bonsai"
+      ],
+      "mean_seconds": 272.5271764117836,
+      "speedup": 2.0983943779953735,
+      "min_speedup": 1.8821271022661463,
+      "opened": [
+        "room"
+      ],
+      "improves_band": [
+        "room"
+      ],
+      "regressions": [],
+      "original_psnr": 26.26522104633281,
+      "original_ssim": 0.801806438454491,
+      "original_lpips_vgg": 0.26973579568038764,
+      "png_psnr": 26.26088873349026,
+      "png_ssim": 0.8034936358865499,
+      "png_lpips_vgg": 0.22314595997721365
+    },
+    "structure_only": {
+      "passes": 6,
+      "misses": [
+        "flowers",
+        "counter",
+        "bonsai"
+      ],
+      "mean_seconds": 272.5271764117836,
+      "speedup": 2.0983943779953735,
+      "min_speedup": 1.8821271022661463,
+      "opened": [
+        "room"
+      ],
+      "improves_band": [
+        "room"
+      ],
+      "regressions": [],
+      "original_psnr": 26.26522104633281,
+      "original_ssim": 0.801806438454491,
+      "original_lpips_vgg": 0.26973579568038764,
+      "png_psnr": 26.26088873349026,
+      "png_ssim": 0.8034936358865499,
+      "png_lpips_vgg": 0.22314595997721365
+    }
+  }
+}

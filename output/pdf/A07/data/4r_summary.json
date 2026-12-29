@@ -1,0 +1,47 @@
+{
+  "development_only": true,
+  "historical_a0": true,
+  "historical_prefix_charged": true,
+  "speed_pass_both": [
+    "repeat",
+    "mid",
+    "low",
+    "high",
+    "blend",
+    "rising",
+    "falling",
+    "shape",
+    "boost",
+    "strong",
+    "coarse",
+    "coarse_boost",
+    "long",
+    "long_q3",
+    "long_boost",
+    "small_swap",
+    "swap",
+    "long_swap"
+  ],
+  "quality_pass_both": [
+    "mid",
+    "high",
+    "rising",
+    "boost",
+    "strong",
+    "small_swap",
+    "swap"
+  ],
+  "strict_pass_both": [
+    "mid",
+    "high",
+    "rising",
+    "boost",
+    "strong",
+    "small_swap",
+    "swap"
+  ],
+  "inactive": [],
+  "strict_and_png_both": [
+    "strong"
+  ]
+}

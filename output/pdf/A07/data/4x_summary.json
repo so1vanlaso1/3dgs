@@ -1,0 +1,16 @@
+{
+  "stage": "4X",
+  "development_only": true,
+  "new_training_steps": 0,
+  "passes": 8,
+  "all_eight_pass": true,
+  "contribution_pass": true,
+  "misses": [],
+  "opened": [
+    [
+      "room",
+      42
+    ]
+  ],
+  "minimum_speedup": 2.0609284188870007
+}

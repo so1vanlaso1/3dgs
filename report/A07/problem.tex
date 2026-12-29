@@ -1,0 +1,43 @@
+\section{Introduction}
+\subsection{The cost of rebuilding a scene}
+A photographer adds new views of a room and wants to inspect the result from a camera position between two photographs. A trained Gaussian model can display that view in a fraction of a second. The wait occurs earlier, while the system fits a new set of primitives to the photographs. Repeating this process for a collection of scenes makes even a few minutes of additional training per scene expensive.
+
+The central result of A07 is a quality comparison. On the official Mip-NeRF 360 cameras, A07 exceeded both the locally measured and published base FastGS averages in PSNR, SSIM and LPIPS. A separate experiment addresses the cost of obtaining that quality. Against the matched A06 control, A07 reduced average development time by 47.1\%. These two conclusions require different controls.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{room19.png}
+\caption[An unseen camera in Room]{Room, camera DSCF4819.JPG. The photograph on the left was held out during fitting. C3 produced the image on the right. The view scores 30.70 dB. The scene mean is 31.88 dB.}
+\end{figure}
+
+The example illustrates the measurement problem. A single camera combines almost uniform walls, high-contrast edges and fine texture. The same average pixel error can result from a broad brightness offset or a small area of severe blur. Judging the reconstruction therefore requires more than one error measure and more than one camera.
+
+\topic{Research questions and scope}
+\textbf{Q1. Can the training schedule be shortened without losing image quality?}
+The experiment compares the 21K C3 schedule with the 30K A0 control on the same scenes, random seeds and assigned devices. The primary objective requires improvements in all three metrics. A twofold reduction in time is an advisory target for the final campaigns.
+
+\textbf{Q2. Where should the remaining computation go?}
+A07 compares extra population changes, a controller that chooses regions to revisit, and a fixed schedule with intermittent feature gradients. The design tests whether a more complicated decision rule earns its cost when a simpler schedule has the same opportunity to learn.
+
+\textbf{Q3. Does a fixed recipe transfer to the official cameras?}
+The final experiment trains each scene from the beginning with the same recipe. The evaluation compares A07 with archived A06, local FastGS and published FastGS results. It examines the distribution of the gains across scenes as well as the mean.
+
+\matrixbox{Scope of the three comparisons}{lYY}{Question & Evidence & Boundary}{
+Training time & Paired A0 and C3 runs, with inherited work charged & No timing comparison across different GPU families\\
+Mechanism & Matched continuations from shared training states & A changed loss can affect several metrics at once\\
+Transfer & Nine new fits and 246 official targets & One official seed and one benchmark family}
+
+\textbf{Contribution.} The deliverable is a measured training recipe and a record of the decisions that produced it. The experiments also identify a repeatable limitation of the selection rule on Bicycle. A07 measures appearance from unseen viewpoints. It does not determine the physical accuracy of reconstructed surfaces.
+
+\topic{Requirements and acceptance criteria}
+A trained model must be evaluated under the conditions for which its performance is claimed. The requirements below specify the observable outcome before the results are interpreted. The distinction between a protocol requirement and a performance target matters when an experiment produces a negative result.
+
+\matrixbox{Requirements and their verification records}{lYP{5.7cm}}{ID & Acceptance criterion & Verification}{
+R1 & Partition the images before fitting. Keep official targets out of every model decision. & Ordered camera lists and target identities in Section~\ref{protocol}.\\
+R2 & Apply one training recipe and one calibration rule across all nine scenes. & Phase definitions in Section~\ref{method} and the recorded cutoff for each scene.\\
+R3 & Improve PSNR, SSIM and LPIPS under all three readings for every primary and repeat pair. & Nine seed-42 comparisons and six repeats in Section~\ref{dev}.\\
+R4 & Charge inherited work and calibration. Report how often speed reaches $2\times$. & Paired seconds and per-scene ratios in Section~\ref{dev}.\\
+R5 & Match all official image targets to both archived baselines and improve the three base FastGS averages. & Per-view hashes and scene differences in Section~\ref{official}.\\
+R6 & Test the registered quality tiers and report model size, memory and rendering speed. & Benchmark tables in Section~\ref{official}.\\
+R7 & Preserve the failed screen and keep the descriptive measurement separate. & Decision history in Sections~\ref{dev} and~\ref{official}.}
+
+R3 is deliberately strict. A candidate can improve every reported mean and still miss it. R5 answers a different question about average quality against an external method. The final assessment reports both outcomes independently.

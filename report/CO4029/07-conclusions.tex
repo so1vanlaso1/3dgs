@@ -1,0 +1,28 @@
+\section{Conclusions and limitations}
+
+\subsection{Answers to the three research questions}
+
+\lead{Q1. A smaller model preserved mean image quality under the tested budget.} At 7,000 matched updates, the candidate used between 45.57\% and 54.56\% fewer primitives on the four public indoor scenes. Mean PSNR improved by 0.210--0.739 dB. Room repeated the gain at all three follow-up seeds. On a strict count budget, the 400,000 alternative deserves consideration because the Room replay gave up only 0.051 dB relative to the selected replay.
+
+The explanation depends on the scene. Every eligible parent fit in the repeated Room runs. The ordering of parents therefore cannot account for the Room reduction. Garden reached a regime in which the available slots forced a selection at every event. The same code can act mainly as a threshold in one scene and as a ranking policy in another.
+
+\lead{Q2. The learned models yielded usable but incomplete surfaces.} All ten primary models produced triangles. Room and Bonsai had fewer components and boundary edges under the candidate. Kitchen and the museum had more of both. On the museum segment the candidate's median absolute mesh discrepancy was 1.09 cm larger despite slightly higher coverage. The result survives a change of grid resolution.
+
+\lead{Q3. The saved operation survived reopening.} Both methods supported the prescribed patch operation on each scene. A cleaned Room mesh also retained the upward tabletop displacement in a separate Blender process. Repeating the pipeline recovered the peak lift on a new 12-vertex patch.
+
+For the designer introduced in Chapter 1, the result is a smaller scene model that can support a specific saved change. A designer preparing a dimensioned replacement part would still need a calibrated surface measurement.
+
+\clearpage
+
+\subsection{Limits on interpretation}
+
+\lead{Selection and replication.} The four indoor scenes helped guide policy development. Their evaluation views remain useful for within-scene comparisons, but repeated inspection can influence design decisions. Three seeds on Room describe variability in optimization on that scene. They supply no estimate of variability across unseen buildings. A single influential view also changes the interpretation of Bonsai.
+
+\lead{Capture reliability.} The museum comparison uses three nearby evaluation cameras. A broader trajectory diagnostic accepted 132 of 317 eligible intervals. The other 185 failed again on retry. A later check that followed the source observations retained a passing matte control and a difficult target with unresolved reprojection error. The bounded result cannot be extended to the entire route.
+
+\lead{Measurement dependence.} The same capture system contributes to calibration, pose recovery, initialization and sensor comparison. A systematic alignment error can therefore affect several stages in the same direction. The grid sweep isolates a sampling choice while leaving that dependence intact. A survey in an independently established coordinate system would test the remaining uncertainty.
+
+\lead{Editing scope.} A connected patch can move correctly on a surface with many open boundaries. The selected operation does not test arbitrary object isolation, a Boolean cut, collision-free movement or the validity of a closed solid. The highlighted tabletop is also a broad surface. Thin supports are a harder case.
+
+The next phase therefore prioritizes a dimensioned operation on a bounded object. It preserves the successful image and edit checks while adding a reference that can reveal whether a plausible change is physically correct.
+

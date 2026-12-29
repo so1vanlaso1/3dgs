@@ -1,0 +1,43 @@
+\section*{Abstract}
+A designer working from photographs may want to walk through a room and then reshape a piece of furniture. Three-dimensional Gaussian Splatting (3DGS) can synthesize the missing viewpoints, but fitting a scene takes repeated optimization, and the learned primitives lack the connected surfaces needed for mesh editing.
+
+We propose Dual-Range Gaussian Splatting (DRGS), a training schedule that builds the Gaussian population early and devotes the final updates to refining appearance. It alternates two intensity ranges during intermittent perceptual comparisons while maintaining full-image supervision.
+
+Across nine Mip-NeRF 360 development scenes, reducing training from 30,000 to 21,000 updates cut mean time from 571.87 to 302.46 seconds, a $1.89\times$ speedup over the matched baseline. Mean peak signal-to-noise ratio (PSNR) rose by 0.2074 dB. All three image measures improved in every primary case. One of six additional runs missed the structural similarity criterion.
+
+On 246 official test views, the nine scene means averaged 27.593 dB PSNR, 0.81694 structural similarity (SSIM) and 0.22119 perceptual distance (LPIPS). DRGS surpassed base FastGS on all three averages while using 2.79 times as many Gaussians as the local implementation. FastGS-Big and the initial project targets remained ahead.
+
+A separate Room prototype converted rendered depth into a polygon mesh. A local tabletop edit survived saving and reopening in Blender. Surface accuracy and integration with the final DRGS model remain open questions.
+
+\textbf{Keywords}\quad Gaussian splatting, novel-view synthesis, perceptual refinement, space reconstruction, polygon mesh extraction, 3D object design.
+
+\section*{Acknowledgements}
+I thank \LecturerName{} for supervising this specialized project. The experiments use the Mip-NeRF 360 photographs and the open-source rendering and evaluation software cited in this report.
+\clearpage
+\begingroup\small\linespread{1.01}\selectfont\setlength{\parskip}{0pt}
+\tableofcontents\clearpage
+\listoffigures\bigskip\listoftables
+\endgroup
+\clearpage
+\section*{Reading guide}
+\textbf{How can photographs support a change to a real object?} Chapters 1 and 2 follow a tabletop from the input views to a model that predicts new images. Chapter 3 explains how the training schedule divides computation between building that model and refining its predictions.
+
+\textbf{Which comparison answers which question?} Chapter 4 defines two camera partitions. Chapter 5 first measures speed on the development partition and then compares image quality on the official partition. Chapter 6 changes individual training choices to examine what the combined result can tell us.
+
+\textbf{Can the tabletop be edited?} Chapter 7 follows a separate reconstruction through depth fusion and editing. Chapter 8 specifies how to test the same procedure on the proposed model.
+
+\begin{tabularx}{\linewidth}{@{}lY@{}}\toprule
+Term & Meaning in this study\\\midrule
+DRGS & Dual-Range Gaussian Splatting.\\
+K & One thousand optimizer updates when attached to a schedule position.\\
+SH & Spherical harmonics, used to represent directional color.\\
+EMA & Exponential moving average of model parameters.\\
+RMS & Root mean square.\\
+PSNR & Peak signal-to-noise ratio in decibels. Higher is better.\\
+SSIM & Structural similarity index. Higher is better.\\
+LPIPS & Learned perceptual image patch similarity, evaluated as a distance using VGG features. Lower is better.\\
+FPS & Frames rendered per second at the stated resolution.\\
+PNG & The encoded images used for the common scoring pipeline.\\\bottomrule
+\end{tabularx}
+
+A positive average can coexist with a failed repeat. Where a table reports a change, the comparison method is subtracted from DRGS unless otherwise specified. A lower LPIPS value indicates closer agreement.

@@ -1,0 +1,47 @@
+\newcommand{\UniversityLineOne}{VIETNAM NATIONAL UNIVERSITY HO CHI MINH CITY}
+\newcommand{\UniversityLineTwo}{HO CHI MINH CITY UNIVERSITY OF TECHNOLOGY}
+\newcommand{\FacultyName}{FACULTY OF COMPUTER SCIENCE AND ENGINEERING}
+\newcommand{\ReportCourse}{Specialized Project (CO4029)}
+\newcommand{\LogoFile}{figures/hcmut-logo.png}
+
+
+% --- Same document labels ---
+\AtBeginDocument{\renewcommand*\contentsname{TABLE OF CONTENTS}}
+\AtBeginDocument{\renewcommand*\refname{References}}
+
+
+% --- Same header and footer alignment, fonts, and rules ---
+\setlength{\headheight}{40pt}
+\pagestyle{fancy}
+\fancyhead{}
+\fancyhead[L]{%
+ \begin{tabular}{rl}
+    \begin{picture}(25,15)(0,0)
+       \IfFileExists{\LogoFile}{\put(0,-8){\includegraphics[width=8mm,height=8mm]{\LogoFile}}}{}
+    \end{picture}&
+    \begin{tabular}{l}
+       \textbf{\ttfamily\UniversityLineTwo}\\
+       \textbf{\ttfamily\FacultyName}
+    \end{tabular}
+ \end{tabular}
+}
+\fancyhead[R]{\begin{tabular}{l}\tiny\bfseries\\\tiny\bfseries\end{tabular}}
+\fancyfoot{}
+\fancyfoot[L]{\scriptsize\ttfamily\CourseFooter}
+\fancyfoot[R]{\scriptsize\ttfamily Page {\thepage}/\pageref{LastPage}}
+\renewcommand{\headrulewidth}{0.3pt}
+\renewcommand{\footrulewidth}{0.3pt}
+
+
+% --- Same heading numbering and a fourth level for detailed subsections ---
+\setcounter{secnumdepth}{4}
+\setcounter{tocdepth}{2}
+\makeatletter
+\newcounter{subsubsubsection}[subsubsection]
+\renewcommand\thesubsubsubsection{\thesubsubsection.\alph{subsubsubsection}}
+\newcommand\subsubsubsection{\@startsection{subsubsubsection}{4}{\z@}%
+  {-3.25ex\@plus -1ex \@minus -.2ex}%
+  {1.5ex \@plus .2ex}{\normalfont\normalsize\bfseries}}
+\newcommand*\l@subsubsubsection{\@dottedtocline{3}{10.0em}{4.1em}}
+\newcommand*{\subsubsubsectionmark}[1]{}
+\makeatother
