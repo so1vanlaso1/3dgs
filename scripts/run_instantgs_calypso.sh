@@ -64,6 +64,8 @@ if [[ "$(git -C "$repo" rev-parse HEAD)" != "$revision" ]] ||
     exit 1
 fi
 cd "$repo"
+# Conda compiler hooks read optional variables such as ADDR2LINE before setting them.
+set +u
 if [[ ! -e "$env_dir" ]] && conda activate instantgs 2>/dev/null; then
     env_dir="$CONDA_PREFIX"
 elif [[ ! -f "$env_dir/.instantgs-build-complete" ]]; then
@@ -75,6 +77,7 @@ elif [[ ! -f "$env_dir/.instantgs-build-complete" ]]; then
     touch "$env_dir/.instantgs-build-complete"
 fi
 conda activate "$env_dir"
+set -u
 echo "Shared environment: $CONDA_PREFIX"
 if [[ -n "$INSTANTGS_SCAN" ]] && ! command -v ffmpeg >/dev/null; then
     python -m pip install imageio-ffmpeg
